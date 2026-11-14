@@ -1,0 +1,142 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: daksina-postgres
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-daksina_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-daksina_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-daksina_db}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - daksina_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-daksina_user} -d ${POSTGRES_DB:-daksina_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - daksina-net
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: daksina-app
+    restart: unless-stopped
+    logging: *default-logging
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-daksina_user}:${POSTGRES_PASSWORD:-daksina_pass}@postgres:5432/${POSTGRES_DB:-daksina_db}
+      SESSION_SECRET: ${SESSION_SECRET:-daksina_secure_session_secret_key_8f7b2c9e4a1d0f5e3b6a9c8d7e6f5a4b}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      PUBLIC_APP_ORIGIN: ${PUBLIC_APP_ORIGIN:-}
+      STORAGE_PROVIDER: ${STORAGE_PROVIDER:-local}
+      LOCAL_STORAGE_DIR: /app/storage
+      AWS_REGION: ${AWS_REGION:-ap-south-1}
+      AWS_S3_BUCKET: ${AWS_S3_BUCKET:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+      AWS_S3_ENDPOINT: ${AWS_S3_ENDPOINT:-}
+      AWS_S3_FORCE_PATH_STYLE: ${AWS_S3_FORCE_PATH_STYLE:-false}
+      AWS_S3_SERVER_SIDE_ENCRYPTION: ${AWS_S3_SERVER_SIDE_ENCRYPTION:-AES256}
+      AWS_S3_KMS_KEY_ID: ${AWS_S3_KMS_KEY_ID:-}
+      ATTENDANCE_DIFF_THRESHOLD_MINUTES: ${ATTENDANCE_DIFF_THRESHOLD_MINUTES:-15}
+      RETENTION_PERIOD_YEARS: ${RETENTION_PERIOD_YEARS:-5}
+    ports:
+      - "${DAKSINA_BIND_ADDRESS:-0.0.0.0}:${DAKSINA_PORT:-3000}:3000"
+    volumes:
+      - daksina_storage:/app/storage
+    networks:
+      - daksina-net
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-daksina_user}:${POSTGRES_PASSWORD:-daksina_pass}@postgres:5432/${POSTGRES_DB:-daksina_db}
+    command: ["npm", "run", "db:migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - daksina-net
+    restart: "no"
+
+  bootstrap:
+    profiles: ["manager-tools"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-daksina_user}:${POSTGRES_PASSWORD:-daksina_pass}@postgres:5432/${POSTGRES_DB:-daksina_db}
+      INITIAL_ADMIN_USERNAME: ${INITIAL_ADMIN_USERNAME:-admin}
+      INITIAL_ADMIN_FULL_NAME: ${INITIAL_ADMIN_FULL_NAME:-Daksina Administrator}
+      INITIAL_ADMIN_PASSWORD_HASH: ${INITIAL_ADMIN_PASSWORD_HASH:-}
+    command: ["npm", "run", "db:bootstrap-admin"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - daksina-net
+    restart: "no"
+
+  gateway:
+    image: caddy:2.11.7-alpine
+    container_name: daksina-gateway
+    profiles: ["public"]
+    restart: unless-stopped
+    logging: *default-logging
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      DAKSINA_PUBLIC_DOMAIN: ${DAKSINA_PUBLIC_DOMAIN:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - daksina_caddy_data:/data
+      - daksina_caddy_config:/config
+    networks:
+      - daksina-net
+
+volumes:
+  daksina_pgdata:
+    name: daksina_pgdata
+  daksina_storage:
+    name: daksina_storage
+  daksina_caddy_data:
+    name: daksina_caddy_data
+  daksina_caddy_config:
+    name: daksina_caddy_config
+
+networks:
+  daksina-net:
+    driver: bridge

@@ -1,0 +1,35 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1792564017618,
+      "tag": "0000_slim_power_pack",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794650000000,
+      "tag": "0001_workforce_operations",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794653000000,
+      "tag": "0002_production_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794656000000,
+      "tag": "0003_user_administration",
+      "breakpoints": true
+    },
+    { "idx": 4, "version": "7", "when": 1794659000000, "tag": "0004_website_enquiries", "breakpoints": true }
+  ]
+}

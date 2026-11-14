@@ -1,0 +1,36 @@
+# Local dependency and build outputs
+node_modules
+.next
+**/node_modules
+**/dist
+**/target
+coverage
+playwright-report
+test-results
+
+# Secrets and machine-local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Business data and backups must never enter an image build context
+data
+backups
+*_backup_*.sql
+*.dump
+*.bak
+
+# The native desktop manager is packaged separately from the ERP image
+/apps/server-manager
+
+# Repository and editor metadata
+.git
+.github
+.vscode
+.idea
+*.log
+

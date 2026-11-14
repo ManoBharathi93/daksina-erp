@@ -1,0 +1,61 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { db } from '@/db';
+import { attendanceRecords, employees } from '@/db/schema';
+import { eq, desc, and } from 'drizzle-orm';
+import { AuthService } from '@/services/auth';
+
+export async function GET(req: NextRequest) {
+  try {
+    const session = await AuthService.getSession();
+    if (!session) {
+      return NextResponse.json({ error: 'Unauthorized: Session required.' }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const dateParam = searchParams.get('date');
+    const reviewStatusParam = searchParams.get('status');
+
+    let query = db
+      .select({
+        record: attendanceRecords,
+        employee: {
+          id: employees.id,
+          employeeCode: employees.employeeCode,
+          firstName: employees.firstName,
+          lastName: employees.lastName,
+          department: employees.department,
+          assignedSite: employees.assignedSite,
+        },
+      })
+      .from(attendanceRecords)
+      .innerJoin(employees, eq(attendanceRecords.employeeId, employees.id))
+      .$dynamic();
+
+    // Frontline employees can ONLY view their own records
+    if (!AuthService.hasPermission(session.role, 'review_attendance')) {
+      if (!session.employeeId) {
+        return NextResponse.json({ error: 'Forbidden: Attendance records are restricted.' }, { status: 403 });
+      }
+      query = query.where(eq(attendanceRecords.employeeId, session.employeeId));
+    } else {
+      // Supervisors, HR, Admins can filter
+      const conditions: any[] = [];
+      if (dateParam) {
+        conditions.push(eq(attendanceRecords.attendanceDate, dateParam));
+      }
+      if (reviewStatusParam) {
+        conditions.push(eq(attendanceRecords.reviewStatus, reviewStatusParam));
+      }
+      if (conditions.length > 0) {
+        query = query.where(and(...conditions));
+      }
+    }
+
+    const records = await query.orderBy(desc(attendanceRecords.createdAt)).limit(100);
+
+    return NextResponse.json({ records });
+  } catch (error: any) {
+    console.error('[Attendance List Error]', error);
+    return NextResponse.json({ error: 'Failed to retrieve attendance list.' }, { status: 500 });
+  }
+}

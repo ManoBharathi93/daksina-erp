@@ -1,0 +1,40 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --daksina-red: #BC2229;
+  --daksina-gold: #F89F35;
+  --daksina-charcoal: #424143;
+  --daksina-black: #000000;
+  --daksina-white: #FFFFFF;
+  --daksina-surface: #F8F9FA;
+  --daksina-border: #E5E7EB;
+}
+
+body {
+  background-color: var(--daksina-surface);
+  color: var(--daksina-charcoal);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Industrial High-Contrast Typography & Components */
+.brand-gradient {
+  background: linear-gradient(135deg, #BC2229 0%, #8A181D 100%);
+}
+
+.brand-gold-gradient {
+  background: linear-gradient(135deg, #F89F35 0%, #D9821E 100%);
+}
+
+.charcoal-sidebar {
+  background-color: #2A2A2B;
+}
+
+/* Accessible focus ring */
+*:focus-visible {
+  outline: 2px solid #BC2229;
+  outline-offset: 2px;
+}
