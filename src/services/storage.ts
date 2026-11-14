@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import { PostgresStorageProvider } from './postgres-storage';
 import {
   S3Client,
   PutObjectCommand,
@@ -267,8 +268,12 @@ export function getStorageProvider(): StorageProvider {
     const providerType = process.env.STORAGE_PROVIDER || 'local';
     if (providerType === 's3') {
       activeProvider = new S3StorageProvider();
-    } else {
+    } else if (providerType === 'postgres') {
+      activeProvider = new PostgresStorageProvider();
+    } else if (providerType === 'local') {
       activeProvider = new LocalStorageProvider();
+    } else {
+      throw new Error('Unsupported storage provider.');
     }
   }
   return activeProvider;

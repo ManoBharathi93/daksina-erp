@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
+import { TrialStorageLimitError } from '@/services/postgres-storage';
 import { db } from '@/db';
 import { employeeDocuments, employees } from '@/db/schema';
 import { eq } from 'drizzle-orm';
@@ -89,7 +90,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: 'Document uploaded and securely encrypted.',
+      message: 'Document uploaded successfully.',
       document: {
         id: doc.id,
         documentName: doc.documentName,
@@ -100,6 +101,7 @@ export async function POST(req: NextRequest) {
       },
     });
   } catch (error: any) {
+    if (error instanceof TrialStorageLimitError) return NextResponse.json({ error: error.message }, { status: 507 });
     console.error('[Document Upload Error]', error);
     return NextResponse.json({ error: error.message || 'Failed to upload document.' }, { status: 500 });
   }

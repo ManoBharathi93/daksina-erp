@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
+import { TrialStorageLimitError } from '@/services/postgres-storage';
 import { db } from '@/db';
 import { attendanceRecords, employees, shifts } from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
@@ -192,6 +193,7 @@ export async function POST(req: NextRequest) {
         : `Attendance marked successfully at ${serverNow.toLocaleTimeString()} UTC.`,
     });
   } catch (error: any) {
+    if (error instanceof TrialStorageLimitError) return NextResponse.json({ error: error.message }, { status: 507 });
     console.error('[Attendance Mark API Error]', error);
     return NextResponse.json(
       { error: error.message || 'Failed to record attendance.' },

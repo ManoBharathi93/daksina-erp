@@ -10,8 +10,16 @@ import {
   uniqueIndex,
   index,
   check,
+  customType,
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
+export const trialFiles = pgTable('trial_files', {
+  key: text('key').primaryKey(), content: bytea('content').notNull(),
+  sizeBytes: integer('size_bytes').notNull(), mimeType: text('mime_type').notNull(), sha256: text('sha256').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, table => [check('trial_files_size_check', sql`${table.sizeBytes} >= 0 AND ${table.sizeBytes} <= 10485760 AND ${table.sizeBytes} = octet_length(${table.content})`)]);
 
 export const websiteEnquiries = pgTable('website_enquiries', {
   id: uuid('id').primaryKey().defaultRandom(),

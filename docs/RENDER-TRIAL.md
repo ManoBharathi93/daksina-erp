@@ -1,4 +1,4 @@
-# Daksina 30-day evaluation
+![1794667632301](image/RENDER-TRIAL/1794667632301.png)# Daksina 30-day evaluation
 
 Deploy the entire Next.js app on Render. Vercel Hobby is limited to personal, non-commercial use and is not appropriate for this business ERP and lead website.
 
@@ -8,7 +8,7 @@ Connect your Render account and a private GitHub repository containing applicati
 
 Import the root `render.yaml` as a Render Blueprint. It requests a free web service and free PostgreSQL database in Singapore. Review the dashboard cost summary before creating resources. No paid resource is requested by this file.
 
-Supply a private S3-compatible bucket, region, access key and secret with read/write/delete permissions confined to the bucket. The app checks bucket access during health checks. For a compatible provider also set `AWS_S3_ENDPOINT` and, if needed, `AWS_S3_FORCE_PATH_STYLE=true`; the provider must support the configured server-side encryption (AES256 by default). Keep public bucket access disabled. Storage is a separate provider and its free allowance must be checked; this template does not create or purchase storage.
+No external storage account or AWS keys are required for the trial. `STORAGE_PROVIDER=postgres` stores uploaded file bytes in the same database as ERP records, behind the existing authenticated download routes. The upload allowance is 100 MiB total, with a 10 MiB per-file limit; new writes also stop if the database reaches 800 MiB. A full database dump includes the uploaded files. This is intended for a small evaluation, not long-term production file storage. Do not switch an existing deployment from another provider without migrating its uploaded files.
 
 Supply `INITIAL_ADMIN_PASSWORD_HASH`, generated locally using bcrypt at cost 12 from a unique strong temporary password. Never reuse the local demonstration password. The administrator username defaults to `admin`; share the temporary password privately. Startup creates the initial account only in an empty user table and never resets existing accounts. First login requires a new password. Use **User Administration** to create tester accounts with appropriate roles.
 
@@ -16,7 +16,7 @@ After deployment, set `PUBLIC_APP_ORIGIN` to the exact HTTPS Render URL and rede
 
 ## Trial limits and closeout
 
-Render free web services sleep after 15 idle minutes; the next visit may take about a minute to wake up. Local files disappear on restart or sleep, so this configuration requires external private storage. Free PostgreSQL expires 30 days after creation and has no automatic backups. Plan the evaluation to finish and export the database **by day 27**, before expiry. Save a PostgreSQL dump and private storage export securely and test restoration. Delete trial resources and test documents after handover, or explicitly approve paid hosting before continuing. This configuration does not automatically delete resources on day 30 and is not a production availability guarantee.
+Render free web services sleep after 15 idle minutes; the next visit may take about a minute to wake up. Uploaded files survive web-service sleep and redeploy because they are stored in PostgreSQL. Free PostgreSQL expires 30 days after creation and has no automatic backups. Plan the evaluation to finish and export the full database **by day 27**, before expiry. The database dump includes uploads; test restoration. Delete trial resources and test documents after handover, or explicitly approve paid hosting before continuing. This configuration does not automatically delete resources on day 30 and is not a production availability guarantee.
 
 References: https://render.com/docs/free and https://vercel.com/docs/plans/hobby.
 

@@ -12,16 +12,17 @@ In Render, choose **New → Blueprint**, authorize access to this private GitHub
 repository, select the main branch, and use the root render.yaml.
 
 The blueprint requests a free web service and a free PostgreSQL database.
-Supply the private storage settings and the initial administrator password hash
-in Render's environment settings. Never commit credentials.
+Supply only the initial administrator password hash in Render's setup form.
+No AWS account or external storage credentials are needed. Never commit credentials.
 Follow [the deployment guide](docs/RENDER-TRIAL.md) for the required values.
 
 The service is not live merely because this repository exists. Deployment must
 finish and its health check must pass before inviting testers.
 
 Free PostgreSQL expires after 30 days. Export trial data before expiry.
-Free web hosting sleeps when idle. Uploaded files require private external
-storage; local disk on free hosting is not durable.
+Free web hosting sleeps when idle. Trial uploads are stored in PostgreSQL and
+survive web-service restarts. Limits: 100 MiB total uploads, 10 MiB per file.
+Export the full database, including these uploads, before the trial expires.
 
 ## Local development
 

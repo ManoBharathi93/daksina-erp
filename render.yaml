@@ -10,7 +10,7 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
-        value: 22
+        value: '22'
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
@@ -18,21 +18,13 @@ services:
           name: daksina-trial-db
           property: connectionString
       - key: DATABASE_POOL_MAX
-        value: 5
+        value: '5'
       - key: SESSION_SECRET
         generateValue: true
       - key: SESSION_COOKIE_SECURE
-        value: true
+        value: 'true'
       - key: STORAGE_PROVIDER
-        value: s3
-      - key: AWS_S3_BUCKET
-        sync: false
-      - key: AWS_REGION
-        sync: false
-      - key: AWS_ACCESS_KEY_ID
-        sync: false
-      - key: AWS_SECRET_ACCESS_KEY
-        sync: false
+        value: postgres
       - key: INITIAL_ADMIN_USERNAME
         value: admin
       - key: INITIAL_ADMIN_FULL_NAME
