@@ -37,7 +37,7 @@ async function main() {
     await page.getByRole('heading', { name: 'Forecast at project completion' }).waitFor();
     await page.getByLabel('Search projects').fill('no-match-workspace-qa');
     await page.getByText('No projects match these filters.').waitFor();
-    for (const [path, heading] of [['employees', 'Employees'], ['projects', 'Projects'], ['payroll', 'Payroll & advances'], ['attendance', 'Mark attendance'], ['guide', 'How to use Daksina']]) {
+    for (const [path, heading] of [['employees', 'Employees'], ['projects', 'Projects'], ['payroll', 'Payroll & advances'], ['attendance', 'Mark attendance'], ['guide', 'How to use Daksina TechnoFab Portal']]) {
       await page.goto(base + '/' + path);
       await page.getByRole('heading', { name: heading, exact: true }).waitFor();
       await page.waitForTimeout(800);
@@ -76,6 +76,16 @@ async function main() {
     await clientPage.getByRole('heading', { name: 'Your projects', exact: true }).waitFor();
     assert.equal(await clientPage.getByRole('button', { name: 'Add project' }).count(), 0);
     assert.equal(await clientPage.locator('.workspace-nav a[href="/admin/users"]').count(), 0);
+    for (const [role, count] of [['owner_admin', 13], ['hr_manager', 6], ['payroll_manager', 4], ['project_manager', 4], ['supervisor', 4], ['accountant', 2], ['employee', 3], ['customer_client', 2]] as const) {
+      const roleContext = await browser.newContext();
+      await roleContext.addCookies([{ name: 'daksina_session', value: await tokenFor(role), url: base, httpOnly: true }]);
+      const guidePage = await roleContext.newPage();
+      await guidePage.goto(base + '/guide');
+      await guidePage.getByRole('heading', { name: 'How to use Daksina TechnoFab Portal', exact: true }).waitFor();
+      assert.equal(await guidePage.locator('main section.workspace-panel').count(), count, role);
+      assert.equal(await guidePage.getByRole('heading', { name: 'Follow your project progress', exact: true }).count(), role === 'owner_admin' || role === 'customer_client' ? 1 : 0);
+      await roleContext.close();
+    }
     assert.deepEqual(errors, []);
     console.log('PASS: dashboard API, financial tab, project search, main pages, single active navigation, navigation search, payroll tabs, mobile layouts/menu and customer access boundaries.');
   } finally { await browser.close(); }

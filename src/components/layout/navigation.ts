@@ -12,7 +12,7 @@ export const workspaceNavigation = [
   { group: 'People & pay', label: 'Payroll & advances', href: '/payroll', icon: Banknote, roles: ['owner_admin', 'payroll_manager', 'accountant', 'hr_manager'] },
   { group: 'Administration', label: 'Users & access', href: '/admin/users', icon: UserCog, roles: ['owner_admin'] },
   { group: 'Administration', label: 'Audit history', href: '/audit', icon: ShieldCheck, roles: ['owner_admin'] },
-  { group: 'Help', label: 'How to use Daksina', href: '/guide', icon: BookOpen, roles: ['owner_admin', 'hr_manager', 'payroll_manager', 'accountant', 'supervisor', 'project_manager', 'employee', 'customer_client'] },
+  { group: 'Help', label: 'How to use Daksina TechnoFab Portal', href: '/guide', icon: BookOpen, roles: ['owner_admin', 'hr_manager', 'payroll_manager', 'accountant', 'supervisor', 'project_manager', 'employee', 'customer_client'] },
 ];
 
 export function currentNavigation(path: string) {
