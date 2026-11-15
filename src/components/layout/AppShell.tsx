@@ -2,23 +2,14 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { workspaceNavigation, currentNavigation } from './navigation';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  LayoutDashboard,
-  Camera,
-  Users,
-  CalendarCheck,
-  Banknote,
-  Briefcase,
-  ShieldAlert,
   LogOut,
   Menu,
   X,
-  FileCheck,
   Building2,
-  Clock,
   KeyRound,
-  UserCog,
 } from 'lucide-react';
 
 interface AppShellProps {
@@ -41,6 +32,8 @@ export function AppShell({ children }: AppShellProps) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [navSearch, setNavSearch] = useState('');
+  useEffect(() => { const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setMobileMenuOpen(false); }; window.addEventListener('keydown', close); return () => window.removeEventListener('keydown', close); }, []);
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [passwordError, setPasswordError] = useState<string | null>(null);
@@ -108,73 +101,9 @@ export function AppShell({ children }: AppShellProps) {
 
   const role = user?.role || 'employee';
 
-  // Role-filtered navigation links
-  const navItems = [
-    { label: 'Website Enquiries', href: '/admin/enquiries', icon: Briefcase, roles: ['owner_admin'] },
-    {
-      label: 'Financial Dashboard',
-      href: '/dashboard',
-      icon: LayoutDashboard,
-      roles: ['owner_admin', 'accountant', 'project_manager'],
-    },
-    {
-      label: 'Mark Attendance',
-      href: '/attendance',
-      icon: Camera,
-      roles: ['owner_admin', 'supervisor', 'employee', 'hr_manager'],
-    },
-    {
-      label: 'Attendance Review',
-      href: '/attendance/review',
-      icon: Clock,
-      roles: ['owner_admin', 'supervisor', 'hr_manager'],
-    },
-    {
-      label: 'Employees & Workforce',
-      href: '/employees',
-      icon: Users,
-      roles: ['owner_admin', 'hr_manager', 'payroll_manager', 'project_manager', 'supervisor'],
-    },
-    {
-      label: 'Leave Management',
-      href: '/leaves',
-      icon: CalendarCheck,
-      roles: ['owner_admin', 'supervisor', 'hr_manager', 'project_manager', 'employee'],
-    },
-    {
-      label: 'Payroll & Payslips',
-      href: '/payroll',
-      icon: Banknote,
-      roles: ['owner_admin', 'payroll_manager', 'accountant', 'hr_manager', 'employee'],
-    },
-    {
-      label: 'Customers & Clients',
-      href: '/customers',
-      icon: Building2,
-      roles: ['owner_admin', 'project_manager', 'accountant'],
-    },
-    {
-      label: 'Industrial Projects',
-      href: '/projects',
-      icon: Briefcase,
-      roles: ['owner_admin', 'project_manager', 'accountant', 'customer_client'],
-    },
-    {
-      label: 'Users & Roles',
-      href: '/admin/users',
-      icon: UserCog,
-      roles: ['owner_admin'],
-    },
-    {
-      label: 'Audit & 5-Yr Retention',
-      href: '/audit',
-      icon: ShieldAlert,
-      roles: ['owner_admin'],
-    },
-  ];
-
-  const visibleNav = navItems.filter((item) => item.roles.includes(role));
-
+  const visibleNav = workspaceNavigation.filter(item => item.roles.includes(role) && item.label.toLowerCase().includes(navSearch.toLowerCase()));
+  const currentPage = currentNavigation(pathname);
+  const groups = [...new Set(visibleNav.map(item => item.group))];
   const roleLabels: Record<string, { label: string; color: string }> = {
     owner_admin: { label: 'Owner / Admin', color: 'bg-[#BC2229] text-white' },
     hr_manager: { label: 'HR Manager', color: 'bg-[#F89F35] text-black font-semibold' },
@@ -188,182 +117,44 @@ export function AppShell({ children }: AppShellProps) {
 
   const currentRoleBadge = roleLabels[role] || { label: role, color: 'bg-gray-600 text-white' };
 
+  const navigation = <nav className="workspace-nav" aria-label="Workspace navigation">
+    <label className="sr-only" htmlFor={mobileMenuOpen ? 'mobile-nav-search' : 'nav-search'}>Find a page</label>
+    <input id={mobileMenuOpen ? 'mobile-nav-search' : 'nav-search'} value={navSearch} onChange={e => setNavSearch(e.target.value)} placeholder="Find a page…" />
+    {groups.map(group => <section key={group}><h2>{group}</h2>{visibleNav.filter(item => item.group === group).map(item => {
+      const Icon = item.icon;
+      return <Link key={item.href} href={item.href} aria-current={currentPage?.href === item.href ? 'page' : undefined} onClick={() => { setMobileMenuOpen(false); setNavSearch(''); }}><Icon aria-hidden="true" /><span>{item.label}</span></Link>;
+    })}</section>)}
+    {visibleNav.length === 0 && <p className="p-4 text-xs text-zinc-300">No matching pages. Try another name.</p>}
+  </nav>;
+  const brand = <Link href={workspaceNavigation.find(item => item.roles.includes(role))?.href || '/guide'} className="workspace-brand"><img src="/branding/logo.svg" alt="" /><div><strong>DAKSINA</strong><span>TECHNO FAB · WORKSPACE</span></div></Link>;
+  const footer = <div className="workspace-sidebar-footer"><Link href="/"><Building2 size={15} />Company website</Link><button onClick={() => { setPasswordModalOpen(true); setMobileMenuOpen(false); }}><KeyRound size={15} />Change password</button><button onClick={handleLogout}><LogOut size={15} />Sign out</button></div>;
   return (
-    <div className="flex h-screen overflow-hidden bg-[#F8F9FA]">
-      {/* Sidebar Desktop */}
-      <aside className="hidden w-72 flex-col bg-[#2A2A2B] text-white md:flex">
-        {/* Brand Header */}
-        <div className="flex h-20 items-center gap-3 border-b border-zinc-700 px-6">
-          <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-white p-1 shadow">
-            <img src="/branding/logo.svg" alt="Daksina Techno Fab" className="h-full w-full object-contain" />
-          </div>
-          <div className="flex flex-col">
-            <span className="text-base font-black tracking-wider text-white">DAKSINA</span>
-            <span className="text-xs font-semibold tracking-widest text-[#F89F35]">TECHNO FAB</span>
-          </div>
-        </div>
-
-        {/* User Card */}
-        <div className="border-b border-zinc-800 bg-[#222223] px-6 py-4">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-bold text-white truncate">{user?.fullName}</span>
-            <span className={`rounded px-2 py-0.5 text-xs font-medium ${currentRoleBadge.color}`}>
-              {currentRoleBadge.label}
-            </span>
-          </div>
-          {user?.employeeCode && (
-            <p className="mt-1 text-xs text-zinc-400 font-mono">ID: {user.employeeCode}</p>
-          )}
-          {user?.assignedSite && (
-            <p className="text-xs text-zinc-400">{user.assignedSite}</p>
-          )}
-        </div>
-
-        {/* Navigation Items */}
-        <nav className="flex-1 space-y-1 overflow-y-auto px-4 py-4">
-          {visibleNav.map((item) => {
-            const Icon = item.icon;
-            const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-[#BC2229] text-white font-semibold shadow'
-                    : 'text-zinc-300 hover:bg-zinc-800 hover:text-white'
-                }`}
-              >
-                <Icon className={`h-5 w-5 ${isActive ? 'text-white' : 'text-zinc-400'}`} />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* Logout Button */}
-        <div className="border-t border-zinc-800 p-4">
-          <Link href="/" className="mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-zinc-400 hover:bg-zinc-800 hover:text-white"><Building2 className="h-5 w-5" /><span>Company Website</span></Link>
-          <button
-            onClick={() => setPasswordModalOpen(true)}
-            className="mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-zinc-400 hover:bg-zinc-800 hover:text-white transition"
-          >
-            <KeyRound className="h-5 w-5" /><span>Change Password</span>
-          </button>
-          <button
-            onClick={handleLogout}
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-zinc-400 hover:bg-zinc-800 hover:text-red-400 transition"
-          >
-            <LogOut className="h-5 w-5" />
-            <span>Sign Out</span>
-          </button>
-        </div>
+    <div className="workspace flex h-dvh overflow-hidden">
+      <a href="#workspace-content" className="sr-only focus:not-sr-only focus:fixed focus:z-[120] focus:bg-white focus:p-4">Skip to page content</a>
+      <aside className="workspace-sidebar hidden shrink-0 flex-col md:flex">
+        {brand}
+        {!mobileMenuOpen && navigation}
+        {footer}
       </aside>
-
-      {/* Main Content Area */}
-      <div className="flex flex-1 flex-col overflow-hidden">
-        {/* Top Navbar */}
-        <header className="flex h-16 items-center justify-between border-b border-[#E5E7EB] bg-white px-4 md:px-8 shadow-sm">
-          <div className="flex items-center gap-3 md:hidden">
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="rounded-md p-2 text-zinc-600 hover:bg-zinc-100"
-            >
-              {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-            </button>
-            <div className="flex items-center gap-2">
-              <img src="/branding/logo.svg" alt="Daksina Logo" className="h-8 w-8" />
-              <span className="font-bold text-[#424143] text-sm tracking-wide">DAKSINA TECHNO FAB</span>
-            </div>
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="workspace-topbar">
+          <div className="flex min-w-0 items-center gap-3">
+            <button aria-label="Open navigation" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(true)} className="rounded-lg border p-2 md:hidden"><Menu size={20} /></button>
+            <div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-widest text-zinc-400">{currentPage?.group || 'Workspace'}</p><p className="mt-1 truncate text-sm font-semibold">{currentPage?.label || 'Daksina workspace'}</p></div>
           </div>
-
-          <div className="hidden md:flex items-center gap-2 text-xs text-zinc-500">
-            <span className="font-medium text-zinc-700">Enterprise Operations System</span>
-            <span>•</span>
-            <span>Chennai Main Plant</span>
-            <span>•</span>
-            <span className="text-emerald-600 font-semibold">PostgreSQL Connected</span>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="hidden sm:flex flex-col text-right">
-              <span className="text-xs font-bold text-[#424143]">{user?.fullName}</span>
-              <span className="text-[10px] text-zinc-500 capitalize">{user?.role?.replace('_', ' ')}</span>
-            </div>
-            <button
-              onClick={handleLogout}
-              title="Sign Out"
-              className="rounded-md border border-zinc-200 p-2 text-zinc-600 hover:bg-red-50 hover:text-red-600 transition"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
+          <div className="flex items-center gap-5">
+            <span className="hidden text-xs text-zinc-500 lg:block">{new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' })}</span>
+            <div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-[#f5e9e7] text-xs font-bold text-[#a4232b]">{user?.fullName?.split(' ').map(part => part[0]).slice(0, 2).join('')}</span><div className="hidden sm:block"><p className="max-w-48 truncate text-xs font-semibold">{user?.fullName}</p><p className="mt-1 text-[10px] text-zinc-500">{currentRoleBadge.label}</p></div></div>
           </div>
         </header>
-
-        {/* Mobile Navigation Drawer */}
-        {mobileMenuOpen && (
-          <div className="fixed inset-0 z-50 flex md:hidden">
-            <div className="fixed inset-0 bg-black/50" onClick={() => setMobileMenuOpen(false)} />
-            <div className="relative flex w-4/5 max-w-xs flex-col bg-[#2A2A2B] text-white p-4 z-10">
-              <div className="flex items-center justify-between pb-4 border-b border-zinc-700">
-                <div className="flex items-center gap-2">
-                  <img src="/branding/logo.svg" alt="Daksina" className="h-8 w-8" />
-                  <span className="font-bold text-sm">DAKSINA TECHNO FAB</span>
-                </div>
-                <button onClick={() => setMobileMenuOpen(false)}>
-                  <X className="h-6 w-6 text-zinc-400" />
-                </button>
-              </div>
-
-              <div className="py-3 border-b border-zinc-800">
-                <p className="text-sm font-semibold">{user?.fullName}</p>
-                <span className={`inline-block mt-1 rounded px-2 py-0.5 text-xs ${currentRoleBadge.color}`}>
-                  {currentRoleBadge.label}
-                </span>
-              </div>
-
-              <nav className="flex-1 space-y-1 overflow-y-auto py-4">
-                {visibleNav.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = pathname === item.href;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium ${
-                        isActive ? 'bg-[#BC2229] text-white' : 'text-zinc-300 hover:bg-zinc-800'
-                      }`}
-                    >
-                      <Icon className="h-5 w-5" />
-                      <span>{item.label}</span>
-                    </Link>
-                  );
-                })}
-              </nav>
-
-              <button
-                onClick={() => { setPasswordModalOpen(true); setMobileMenuOpen(false); }}
-                className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-zinc-400 hover:text-white"
-              >
-                <KeyRound className="h-5 w-5" />
-                <span>Change Password</span>
-              </button>
-              <button
-                onClick={handleLogout}
-                className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-zinc-400 hover:text-red-400"
-              >
-                <LogOut className="h-5 w-5" />
-                <span>Sign Out</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Body Container */}
-        <main className="flex-1 overflow-y-auto p-4 md:p-8">
-          <div className="mx-auto max-w-7xl">{children}</div>
-        </main>
+        {mobileMenuOpen && <div className="fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
+          <button aria-label="Close navigation backdrop" className="absolute inset-0 bg-black/50" onClick={() => setMobileMenuOpen(false)} />
+          <aside className="workspace-sidebar relative z-10 flex h-full max-w-[85vw] flex-col">
+            <div className="flex items-center justify-between">{brand}<button autoFocus aria-label="Close navigation" onClick={() => setMobileMenuOpen(false)} className="mr-3 p-2"><X size={20} /></button></div>
+            {navigation}{footer}
+          </aside>
+        </div>}
+        <main id="workspace-content" tabIndex={-1} className="workspace-content"><div>{children}</div></main>
       </div>
 
       {passwordModalOpen && (

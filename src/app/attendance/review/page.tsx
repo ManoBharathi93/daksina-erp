@@ -87,7 +87,7 @@ export default function AttendanceReviewPage() {
       <div className="space-y-6">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
-            <h1 className="text-2xl font-black text-[#424143] md:text-3xl">Supervisor Attendance Review</h1>
+            <h1 className="text-2xl font-black text-[#424143] md:text-3xl">Attendance review</h1>
             <p className="mt-1 text-sm text-zinc-500">
               Audit flagged photo submissions, timestamp discrepancies and supervisor overrides
             </p>

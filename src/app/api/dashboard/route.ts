@@ -9,7 +9,7 @@ import {
   invoiceAllocations,
   payrollPeriods,
 } from '@/db/schema';
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { AuthService } from '@/services/auth';
 import { FinancialCalculatorService } from '@/services/financial-calculator';
 import { Decimal } from 'decimal.js';
@@ -98,7 +98,7 @@ export async function GET() {
         })),
       });
 
-      projectResults.push(finMetrics);
+      projectResults.push({ ...finMetrics, status: p.status, progressPercent: p.progressPercent, siteLocation: p.siteLocation });
     }
 
     // 2. Aggregate executive dashboard summary
@@ -124,7 +124,24 @@ export async function GET() {
       }
     }
 
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
+    const operationalResult = await db.execute(sql`
+      SELECT
+        (SELECT count(*)::int FROM employees WHERE employment_status IN ('active', 'on_leave')) AS employees,
+        (SELECT count(DISTINCT employee_id)::int FROM attendance_records WHERE attendance_date = ${today} AND check_type = 'in' AND review_status IN ('approved', 'auto_approved')) AS checked_in,
+        (SELECT count(DISTINCT employee_id)::int FROM leave_requests WHERE status = 'approved' AND start_date <= ${today} AND end_date >= ${today}) AS on_leave
+    `);
+    const counts = operationalResult.rows[0];
+    const pendingLeave = AuthService.hasPermission(session.role, 'approve_leave') ? await db.execute(sql`SELECT count(*)::int AS count FROM leave_requests WHERE status = 'pending'`) : null;
+    const pendingAttendance = AuthService.hasPermission(session.role, 'review_attendance') ? await db.execute(sql`SELECT count(*)::int AS count FROM attendance_records WHERE review_status = 'flagged'`) : null;
+    const newEnquiries = session.role === 'owner_admin' ? await db.execute(sql`SELECT count(*)::int AS count FROM website_enquiries WHERE status = 'new'`) : null;
+
     return NextResponse.json({
+      role: session.role,
+      operations: { date: today, employees: Number(counts.employees), checkedIn: Number(counts.checked_in), onLeave: Number(counts.on_leave),
+        pendingLeave: pendingLeave ? Number(pendingLeave.rows[0].count) : null,
+        pendingAttendance: pendingAttendance ? Number(pendingAttendance.rows[0].count) : null,
+        newEnquiries: newEnquiries ? Number(newEnquiries.rows[0].count) : null },
       summary: {
         ...summary,
         totalPayrollNetPayable: totalPayrollNetPayable.toFixed(2),

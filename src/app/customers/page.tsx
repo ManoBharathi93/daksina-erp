@@ -103,9 +103,9 @@ export default function CustomersPage() {
         {/* Header */}
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
-            <h1 className="text-2xl font-black text-[#424143] md:text-3xl">Corporate Clients & Customers</h1>
+            <h1 className="text-2xl font-black text-[#424143] md:text-3xl">Customers</h1>
             <p className="mt-1 text-sm text-zinc-500">
-              Daksina Techno Fab • Customer master data, GSTIN identifiers, and contract associations
+              Keep customer contacts, billing details and linked projects in one place.
             </p>
           </div>
 

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
 import Link from 'next/link';
+import { MetricCard, WorkflowSteps } from '@/components/workspace/WorkspaceUI';
 import {
   Users,
   UserPlus,
@@ -22,6 +23,10 @@ export default function EmployeesPage() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('ALL');
+  const [siteFilter, setSiteFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [canManage, setCanManage] = useState(false);
+  useEffect(() => { fetch('/api/auth/me').then(r => r.json()).then(data => setCanManage(['owner_admin', 'hr_manager'].includes(data.user?.role))).catch(() => {}); }, []);
   const [showAddModal, setShowAddModal] = useState(false);
 
   // New employee form state
@@ -32,7 +37,7 @@ export default function EmployeesPage() {
     email: '',
     designation: '',
     department: 'Fabrication',
-    assignedSite: 'Main Plant - Chennai',
+    assignedSite: '',
     employmentType: 'permanent',
     joiningDate: new Date().toISOString().split('T')[0],
     createAccount: true,
@@ -54,9 +59,9 @@ export default function EmployeesPage() {
       if (res.ok) {
         const data = await res.json();
         setEmployees(data.employees || []);
-      }
+      } else { setErrorMsg('Could not load employees. Please check your access and try again.'); }
     } catch {
-      // Ignore
+      setErrorMsg('Could not load employees. Please refresh and try again.');
     } finally {
       setLoading(false);
     }
@@ -101,7 +106,7 @@ export default function EmployeesPage() {
           email: '',
           designation: '',
           department: 'Fabrication',
-          assignedSite: 'Main Plant - Chennai',
+          assignedSite: '',
           employmentType: 'permanent',
           joiningDate: new Date().toISOString().split('T')[0],
           createAccount: true,
@@ -125,7 +130,7 @@ export default function EmployeesPage() {
 
     const matchesDept = departmentFilter === 'ALL' || emp.department === departmentFilter;
 
-    return matchesSearch && matchesDept;
+    return matchesSearch && matchesDept && (!siteFilter || emp.assignedSite === siteFilter) && (!statusFilter || emp.employmentStatus === statusFilter);
   });
 
   return (
@@ -134,19 +139,19 @@ export default function EmployeesPage() {
         {/* Header */}
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
-            <h1 className="text-2xl font-black text-[#424143] md:text-3xl">Workforce Register</h1>
+            <h1 className="text-2xl font-black text-[#424143] md:text-3xl">Employees</h1>
             <p className="mt-1 text-sm text-zinc-500">
-              Daksina Techno Fab • Employee profiles, secure document vault, and onboarding
+              Keep employee details, site assignments and required documents together.
             </p>
           </div>
 
-          <button
+          {canManage && <button
             onClick={() => setShowAddModal(true)}
             className="inline-flex items-center gap-2 rounded-xl bg-[#BC2229] px-4 py-2.5 text-sm font-bold text-white shadow-md hover:bg-[#A71D23] transition"
           >
             <UserPlus className="h-4 w-4" />
-            <span>Onboard Employee</span>
-          </button>
+            <span>Add employee</span>
+          </button>}
         </div>
 
         {createdCredentials && (
@@ -155,6 +160,9 @@ export default function EmployeesPage() {
           </div>
         )}
 
+        <WorkflowSteps steps={['Add employee details', 'Attach required documents', 'Set up login access']} />
+        {errorMsg && !showAddModal && <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-700">{errorMsg}</p>}
+        <div className="workspace-metrics"><MetricCard label="Employee records" value={employees.length} detail="All records available to your role" /><MetricCard label="Active" value={employees.filter(e => e.employmentStatus === 'active').length} detail="Currently active employees" /><MetricCard label="Daily wage" value={employees.filter(e => e.employmentType === 'daily_wage').length} detail="Employees paid by day" /><MetricCard label="Assigned sites" value={new Set(employees.map(e => e.assignedSite)).size} detail="Sites in the employee register" /></div>
         {/* Filters Bar */}
         <div className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm md:flex-row md:items-center md:justify-between">
           <div className="relative flex-1">
@@ -168,7 +176,7 @@ export default function EmployeesPage() {
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span className="text-xs font-bold text-zinc-500 uppercase">Department:</span>
             <select
               value={departmentFilter}
@@ -185,78 +193,30 @@ export default function EmployeesPage() {
           </div>
         </div>
 
-        {/* Employee Cards Grid */}
+        {!loading && employees.length > 0 && filteredEmployees.length === 0 && <p role="status" className="workspace-empty">No employees match these filters. Try another name, department or site.</p>}
+        {/* Employee register */}
         {loading ? (
           <div className="flex h-64 items-center justify-center">
             <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#BC2229] border-t-transparent" />
           </div>
-        ) : filteredEmployees.length === 0 ? (
+        ) : employees.length === 0 ? (
           <div className="rounded-xl border border-zinc-200 bg-white p-12 text-center text-sm text-zinc-500">
-            No employees found matching filter criteria.
+            No employees yet. Add your first employee to begin.
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {filteredEmployees.map((emp) => (
-              <div
-                key={emp.id}
-                className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm hover:shadow-md transition flex flex-col justify-between"
-              >
-                <div className="p-5">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <span className="rounded bg-zinc-100 px-2.5 py-0.5 text-xs font-mono font-bold text-[#BC2229]">
-                        {emp.employeeCode}
-                      </span>
-                      <h3 className="mt-2 text-base font-bold text-[#424143]">
-                        {emp.firstName} {emp.lastName}
-                      </h3>
-                      <p className="text-xs font-semibold text-zinc-600">{emp.designation}</p>
-                    </div>
-
-                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800 capitalize">
-                      {emp.employmentStatus}
-                    </span>
-                  </div>
-
-                  <div className="mt-4 space-y-1.5 border-t border-zinc-100 pt-3 text-xs text-zinc-500">
-                    <p className="flex items-center gap-2">
-                      <Building className="h-3.5 w-3.5 text-zinc-400" />
-                      <span>{emp.department} • {emp.assignedSite}</span>
-                    </p>
-                    <p className="flex items-center gap-2">
-                      <Phone className="h-3.5 w-3.5 text-zinc-400" />
-                      <span>{emp.phone}</span>
-                    </p>
-                    {emp.salaryStructure && (
-                      <p className="font-semibold text-zinc-700">
-                        Grade: {emp.salaryStructure.name}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="border-t border-zinc-100 bg-zinc-50 px-5 py-3 flex items-center justify-between text-xs">
-                  <span className="text-zinc-500">Joined: {emp.joiningDate}</span>
-                  <Link
-                    href={`/employees/${emp.id}`}
-                    className="inline-flex items-center gap-1 font-bold text-[#BC2229] hover:text-[#A71D23]"
-                  >
-                    <span>View Profile</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </div>
+          <section className="workspace-panel">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><p className="text-xs text-zinc-500">{filteredEmployees.length} employee records</p><div className="flex flex-wrap gap-2"><select aria-label="Employee site" value={siteFilter} onChange={e => setSiteFilter(e.target.value)} className="max-w-full rounded-lg border px-3 py-2 text-xs"><option value="">All sites</option>{[...new Set(employees.map(e => e.assignedSite))].map(site => <option key={site}>{site}</option>)}</select><select aria-label="Employment status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="rounded-lg border px-3 py-2 text-xs"><option value="">All statuses</option>{['active', 'on_leave', 'resigned', 'terminated', 'retired'].map(s => <option key={s} value={s}>{s.replaceAll('_', ' ')}</option>)}</select></div></div>
+            <div className="overflow-x-auto"><table className="workspace-table"><thead><tr><th>Employee</th><th>Role / department</th><th>Site</th><th>Employment</th><th>Contact</th><th>Status</th><th><span className="sr-only">Profile</span></th></tr></thead><tbody>{filteredEmployees.map(emp => <tr key={emp.id}><td><Link className="font-semibold hover:text-red-700" href={'/employees/' + emp.id}>{emp.firstName} {emp.lastName}</Link><p className="mt-1 text-[11px] text-zinc-500">{emp.employeeCode}</p></td><td>{emp.designation}<p className="mt-1 text-[11px] text-zinc-500">{emp.department}</p></td><td>{emp.assignedSite}</td><td className="capitalize">{emp.employmentType.replaceAll('_', ' ')}</td><td className="whitespace-nowrap">{emp.phone}</td><td><span className={'workspace-badge ' + (emp.employmentStatus === 'active' ? 'good' : '')}>{emp.employmentStatus.replaceAll('_', ' ')}</span></td><td><Link href={'/employees/' + emp.id} className="font-semibold text-red-700">View profile →</Link></td></tr>)}</tbody></table></div>
+          </section>
         )}
 
         {/* Onboarding Modal */}
         {showAddModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
             <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl overflow-y-auto max-h-[90vh]">
-              <h3 className="text-lg font-bold text-[#424143]">Onboard New Frontline Employee</h3>
+              <h3 className="text-lg font-bold text-[#424143]">Add an employee</h3>
               <p className="mt-0.5 text-xs text-zinc-500">
-                System will generate sequential DTF code and link 5-year retention lifecycle.
+                Enter their details and attach Aadhaar and PAN documents. An employee code is created automatically.
               </p>
 
               {errorMsg && (
@@ -346,15 +306,13 @@ export default function EmployeesPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block font-bold text-zinc-700 mb-1">Assigned Site *</label>
-                    <select
+                    <input
+                      required
+                      placeholder="Enter the assigned site"
                       value={newEmp.assignedSite}
                       onChange={(e) => setNewEmp({ ...newEmp, assignedSite: e.target.value })}
                       className="w-full rounded border border-zinc-300 p-2 text-sm bg-white"
-                    >
-                      <option value="Main Plant - Chennai">Main Plant - Chennai</option>
-                      <option value="Site A - Sriperumbudur">Site A - Sriperumbudur</option>
-                      <option value="Site B - Oragadam">Site B - Oragadam</option>
-                    </select>
+                    />
                   </div>
                   <div>
                     <label className="block font-bold text-zinc-700 mb-1">Joining Date *</label>

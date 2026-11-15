@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
 import Link from 'next/link';
+import { WorkflowSteps } from '@/components/workspace/WorkspaceUI';
 import {
   Briefcase,
   PlusCircle,
@@ -21,17 +22,19 @@ export default function ProjectsPage() {
   const [customers, setCustomers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [siteFilter, setSiteFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
 
   const [newProject, setNewProject] = useState({
     name: '',
     customerId: '',
     description: '',
-    siteLocation: 'Ennore Port Fabrication Yard',
+    siteLocation: '',
     startDate: new Date().toISOString().split('T')[0],
     expectedCompletionDate: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-    approvedBudget: '3000000.00',
-    contractValue: '4500000.00',
+    approvedBudget: '',
+    contractValue: '',
   });
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -63,7 +66,7 @@ export default function ProjectsPage() {
         if (meData?.user) setCurrentUser(meData.user);
       }
     } catch {
-      // Ignore
+      setErrorMsg('Could not load projects. Please refresh and try again.');
     } finally {
       setLoading(false);
     }
@@ -111,6 +114,7 @@ export default function ProjectsPage() {
       p.customer?.businessName?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const visibleProjects = filtered.filter(p => (!siteFilter || p.siteLocation === siteFilter) && (!statusFilter || p.status === statusFilter));
   return (
     <AppShell>
       <div className="space-y-6">
@@ -119,27 +123,30 @@ export default function ProjectsPage() {
           <div>
             <h1 className="text-2xl font-black text-[#424143] md:text-3xl">
               {currentUser?.role === 'customer_client'
-                ? 'Client Portal — Projects & Awarded Contracts'
-                : 'Industrial Projects Register'}
+                ? 'Your projects'
+                : 'Projects'}
             </h1>
             <p className="mt-1 text-sm text-zinc-500">
               {currentUser?.role === 'customer_client'
                 ? 'Project status, fabrication progress, milestones, and delivery tracking'
-                : 'Daksina Techno Fab • Budget revisions, cost tracking, commitments, and profitability'}
+                : 'Track progress, record daily expenses and keep each project within budget.'}
             </p>
           </div>
 
-          {currentUser?.role !== 'customer_client' && (
+          {['owner_admin', 'project_manager'].includes(currentUser?.role) && (
             <button
               onClick={() => setShowAddModal(true)}
               className="inline-flex items-center gap-2 rounded-xl bg-[#BC2229] px-4 py-2.5 text-sm font-bold text-white shadow-md hover:bg-[#A71D23] transition"
             >
               <PlusCircle className="h-4 w-4" />
-              <span>New Industrial Project</span>
+              <span>Add project</span>
             </button>
           )}
         </div>
 
+        {currentUser?.role !== 'customer_client' && <WorkflowSteps steps={['Set up customer & project', 'Update progress & costs', 'Review budget & payments']} />}
+        {errorMsg && !showAddModal && <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-700">{errorMsg}</p>}
+        <div className="flex flex-wrap items-center gap-3"><select aria-label="Project site" value={siteFilter} onChange={e => setSiteFilter(e.target.value)} className="max-w-full rounded-lg border bg-white px-3 py-2 text-sm"><option value="">All sites</option>{[...new Set(projects.map(p => p.siteLocation))].map(site => <option key={site}>{site}</option>)}</select><select aria-label="Project status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="rounded-lg border bg-white px-3 py-2 text-sm"><option value="">All statuses</option>{['planning', 'in_progress', 'on_hold', 'completed', 'cancelled'].map(s => <option key={s} value={s}>{s.replaceAll('_', ' ')}</option>)}</select><span className="text-xs text-zinc-500">{visibleProjects.length} projects</span></div>
         {/* Search */}
         <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
           <div className="relative">
@@ -159,13 +166,13 @@ export default function ProjectsPage() {
           <div className="flex h-64 items-center justify-center">
             <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#BC2229] border-t-transparent" />
           </div>
-        ) : filtered.length === 0 ? (
+        ) : visibleProjects.length === 0 ? (
           <div className="rounded-xl border border-zinc-200 bg-white p-12 text-center text-sm text-zinc-500">
             No projects found. Click "New Industrial Project" to initialize a project contract.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            {filtered.map((proj) => {
+            {visibleProjects.map((proj) => {
               const fin = proj.financials;
               const isOver = fin?.isOverBudget;
 

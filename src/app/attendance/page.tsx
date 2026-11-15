@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
+import { WorkflowSteps } from '@/components/workspace/WorkspaceUI';
 import {
   Camera,
   Clock,
@@ -257,18 +258,19 @@ export default function AttendancePage() {
       <div className="mx-auto max-w-2xl space-y-6">
         {/* Header */}
         <div className="text-center">
-          <h1 className="text-2xl font-black text-[#424143] md:text-3xl">Shopfloor Attendance</h1>
+          <h1 className="text-2xl font-black text-[#424143] md:text-3xl">Mark attendance</h1>
           <p className="mt-1 text-sm text-zinc-500">
-            Daksina Techno Fab • Mobile-First Entry • Chennai Plant
+            Capture a live photo to record the start or end of a shift.
           </p>
         </div>
 
+        <WorkflowSteps steps={['Choose employee & shift action', 'Take a live photo', 'Confirm attendance']} />
         {/* Live Digital Clock Badge */}
         <div className="flex items-center justify-center">
           <div className="flex items-center gap-2 rounded-full border border-zinc-300 bg-white px-5 py-2 shadow-sm">
             <Clock className="h-4 w-4 text-[#BC2229]" />
             <span className="text-sm font-bold text-[#424143] tracking-wide font-mono">
-              Server Time: {currentTime}
+              Current time: {currentTime}
             </span>
           </div>
         </div>
@@ -331,10 +333,10 @@ export default function AttendancePage() {
               <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-4 shadow-sm">
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-xs font-bold uppercase tracking-wider text-[#424143]">
-                    Wage Worker / Fabricator Selection
+                    Select employee
                   </label>
                   <span className="rounded bg-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-900">
-                    Supervisor Shopfloor Entry
+                    Team attendance
                   </span>
                 </div>
                 <select
@@ -406,13 +408,13 @@ export default function AttendancePage() {
             <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-xs text-zinc-600 space-y-1.5">
               <div className="flex items-center gap-1.5 font-bold text-[#424143]">
                 <Info className="h-4 w-4 text-[#F89F35]" />
-                <span>Deterministic Review Policy</span>
+                <span>How attendance is recorded</span>
               </div>
               <p>
-                Server records the official UTC timestamp. Embedded camera EXIF capture time is evaluated. Entries captured by a supervisor, HR manager, or administrator for another employee are approved immediately and retained in the audit trail; employees&apos; flagged entries remain queued for review.
+                The server records the official time. Entries marked by a supervisor, HR manager or administrator for another employee are approved immediately. Flagged self-service entries go to Attendance review.
               </p>
               <p className="text-[11px] text-zinc-500 italic">
-                *No facial recognition, biometric AI, or OCR is performed. Photographs are retained in private encrypted storage for 5 years.
+                Photos are accessible only to authorised users. Camera capture does not perform facial recognition.
               </p>
             </div>
 
@@ -423,7 +425,7 @@ export default function AttendancePage() {
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#BC2229] py-4 text-base font-bold text-white shadow-lg hover:bg-[#A71D23] transition disabled:opacity-50"
             >
               {submitting ? (
-                <span>Recording Attendance & Analyzing EXIF...</span>
+                <span>Saving attendance…</span>
               ) : (
                 <>
                   <span>CONFIRM & MARK {checkType.toUpperCase()}</span>

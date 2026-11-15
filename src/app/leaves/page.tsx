@@ -125,9 +125,9 @@ export default function LeaveManagementPage() {
         {/* Header */}
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
-            <h1 className="text-2xl font-black text-[#424143] md:text-3xl">Leave & Absence Operations</h1>
+            <h1 className="text-2xl font-black text-[#424143] md:text-3xl">Leave requests</h1>
             <p className="mt-1 text-sm text-zinc-500">
-              Daksina Techno Fab • Entitlement balances, overlap validation, and separation of duties
+              Request time off, check balances and follow approval status.
             </p>
           </div>
 

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { AppShell } from '@/components/layout/AppShell';
 import Link from 'next/link';
+import { WorkflowSteps } from '@/components/workspace/WorkspaceUI';
 import {
   Banknote,
   Calendar,
@@ -18,6 +19,11 @@ import {
 
 export default function PayrollPeriodsPage() {
   const [periods, setPeriods] = useState<any[]>([]);
+  const [view, setView] = useState('periods');
+  const [role, setRole] = useState('');
+  useEffect(() => { fetch('/api/auth/me').then(r => r.json()).then(data => setRole(data.user?.role || '')).catch(() => {}); }, []);
+  const canCreate = ['owner_admin', 'hr_manager', 'payroll_manager'].includes(role);
+  const canManageAdvances = ['owner_admin', 'hr_manager', 'payroll_manager', 'accountant'].includes(role);
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [month, setMonth] = useState(new Date().getMonth() + 1);
@@ -44,7 +50,7 @@ export default function PayrollPeriodsPage() {
         setPeriods(data.periods || []);
       }
     } catch {
-      // Ignore
+      setErrorMsg('Could not load payroll. Please refresh and try again.');
     } finally {
       setLoading(false);
     }
@@ -169,39 +175,43 @@ export default function PayrollPeriodsPage() {
         {/* Header */}
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
-            <h1 className="text-2xl font-black text-[#424143] md:text-3xl">Monthly Payroll Processing</h1>
+            <h1 className="text-2xl font-black text-[#424143] md:text-3xl">Payroll & advances</h1>
             <p className="mt-1 text-sm text-zinc-500">
-              Daksina Techno Fab • Statutory PF/ESI/PT compliance • Immutable historical payslips
+              Prepare monthly pay, recover advances and keep a clear payment history.
             </p>
           </div>
 
-          <button
+          {canCreate && <button
             onClick={() => setShowCreateModal(true)}
             className="inline-flex items-center gap-2 rounded-xl bg-[#BC2229] px-4 py-2.5 text-sm font-bold text-white shadow-md hover:bg-[#A71D23] transition"
           >
             <PlusCircle className="h-4 w-4" />
             <span>Create Pay Period</span>
-          </button>
+          </button>}
         </div>
 
+        <WorkflowSteps steps={['Record attendance & advances', 'Calculate and review pay', 'Approve', 'Record payments']} />
+        {errorMsg && !showCreateModal && <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-700">{errorMsg}</p>}
+        <div className="workspace-tabs" aria-label="Payroll views"><button aria-pressed={view === 'periods'} onClick={() => setView('periods')}>Pay periods & payments</button>{canManageAdvances && <button aria-pressed={view === 'advances'} onClick={() => setView('advances')}>Employee advances</button>}</div>
         {/* Employee advance ledger */}
+        {view === 'advances' && canManageAdvances && (
         <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm">
           <div className="bg-[#2A2A2B] px-6 py-4 text-white">
-            <h2 className="text-sm font-bold uppercase tracking-wider">Employee Advance Ledger</h2>
+            <h2 className="text-sm font-bold uppercase tracking-wider">Employee advances</h2>
             <p className="mt-1 text-xs text-zinc-400">Daily, weekly, and one-time advances are automatically recovered in the next payroll calculation.</p>
           </div>
           <form onSubmit={saveAdvance} className="grid gap-3 border-b border-zinc-200 p-4 md:grid-cols-6">
-            <select required disabled={Boolean(editingAdvanceId)} value={advanceForm.employeeId} onChange={(e) => setAdvanceForm({ ...advanceForm, employeeId: e.target.value })} className="rounded border border-zinc-300 p-2 text-sm md:col-span-2">
+            <select aria-label="Advance employee" required disabled={Boolean(editingAdvanceId)} value={advanceForm.employeeId} onChange={(e) => setAdvanceForm({ ...advanceForm, employeeId: e.target.value })} className="rounded border border-zinc-300 p-2 text-sm md:col-span-2">
               <option value="">Select employee</option>
               {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.employeeCode} — {employee.firstName} {employee.lastName}</option>)}
             </select>
-            <input required type="date" value={advanceForm.advanceDate} onChange={(e) => setAdvanceForm({ ...advanceForm, advanceDate: e.target.value })} className="rounded border border-zinc-300 p-2 text-sm" />
-            <select value={advanceForm.frequency} onChange={(e) => setAdvanceForm({ ...advanceForm, frequency: e.target.value })} className="rounded border border-zinc-300 p-2 text-sm">
+            <input aria-label="Advance date" required type="date" value={advanceForm.advanceDate} onChange={(e) => setAdvanceForm({ ...advanceForm, advanceDate: e.target.value })} className="rounded border border-zinc-300 p-2 text-sm" />
+            <select aria-label="Advance frequency" value={advanceForm.frequency} onChange={(e) => setAdvanceForm({ ...advanceForm, frequency: e.target.value })} className="rounded border border-zinc-300 p-2 text-sm">
               <option value="daily">Daily</option><option value="weekly">Weekly</option><option value="one_time">One-time</option>
             </select>
-            <input required min="0.01" step="0.01" type="number" placeholder="Amount ₹" value={advanceForm.amount} onChange={(e) => setAdvanceForm({ ...advanceForm, amount: e.target.value })} className="rounded border border-zinc-300 p-2 text-sm" />
+            <input aria-label="Advance amount" required min="0.01" step="0.01" type="number" placeholder="Amount ₹" value={advanceForm.amount} onChange={(e) => setAdvanceForm({ ...advanceForm, amount: e.target.value })} className="rounded border border-zinc-300 p-2 text-sm" />
             <button disabled={submitting} className="rounded bg-[#BC2229] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{editingAdvanceId ? 'Update' : 'Record Advance'}</button>
-            <input placeholder="Notes (optional)" value={advanceForm.notes} onChange={(e) => setAdvanceForm({ ...advanceForm, notes: e.target.value })} className="rounded border border-zinc-300 p-2 text-sm md:col-span-5" />
+            <input aria-label="Advance notes" placeholder="Notes (optional)" value={advanceForm.notes} onChange={(e) => setAdvanceForm({ ...advanceForm, notes: e.target.value })} className="rounded border border-zinc-300 p-2 text-sm md:col-span-5" />
             {editingAdvanceId && <button type="button" onClick={() => { setEditingAdvanceId(null); setAdvanceForm({ employeeId: '', advanceDate: new Date().toISOString().split('T')[0], frequency: 'one_time', amount: '', notes: '' }); }} className="rounded border border-zinc-300 px-3 py-2 text-sm font-semibold">Stop editing</button>}
           </form>
           <div className="overflow-x-auto">
@@ -220,11 +230,13 @@ export default function PayrollPeriodsPage() {
           </div>
         </div>
 
+        )}
         {/* Periods Table */}
+        {view === 'periods' && (
         <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm">
           <div className="border-b border-zinc-200 bg-[#2A2A2B] px-6 py-4 text-white flex items-center justify-between">
-            <h2 className="text-sm font-bold uppercase tracking-wider">Payroll Periods & Disbursement Ledger</h2>
-            <span className="text-xs text-zinc-400">8-Year Statutory Archival</span>
+            <h2 className="text-sm font-bold uppercase tracking-wider">Pay periods & payment history</h2>
+            <span className="text-xs text-zinc-400">Open a period for payslips and individual payments</span>
           </div>
 
           {loading ? (
@@ -245,9 +257,9 @@ export default function PayrollPeriodsPage() {
                     <th className="px-4 py-3 text-right">Gross Earnings</th>
                     <th className="px-4 py-3 text-right">Deductions</th>
                     <th className="px-4 py-3 text-right">Net Payable</th>
-                    <th className="px-4 py-3 text-right">Disbursed (Paid)</th>
-                    <th className="px-4 py-3 text-right">Outstanding</th>
-                    <th className="px-4 py-3 text-center">Lifecycle</th>
+                    <th className="px-4 py-3 text-right">Paid</th>
+                    <th className="px-4 py-3 text-right">Still to pay</th>
+                    <th className="px-4 py-3 text-center">Status</th>
                     <th className="px-4 py-3 text-center">Action</th>
                   </tr>
                 </thead>
@@ -298,6 +310,7 @@ export default function PayrollPeriodsPage() {
           )}
         </div>
 
+        )}
         {/* Create Period Modal */}
         {showCreateModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
