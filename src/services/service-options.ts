@@ -1,0 +1,16 @@
+export const serviceOptions = {
+  boiler: 'Boiler erection & installation',
+  esp: 'ESP supply & structural erection',
+  chimney: 'Industrial chimney works',
+  piping: 'Industrial piping & pipeline works',
+  fireProtection: 'Fire fighting systems',
+  maintenance: 'Mechanical shutdown & maintenance',
+  manpower: 'Industrial manpower supply',
+  pallets: 'Industrial metal pallet supply',
+  fabrication: 'Fabrication workshop & structural works',
+  cableManagement: 'Cable tray & cable rack supply',
+  tanks: 'Industrial tanks & vessel fabrication',
+  equipmentHandling: 'Plant heavy equipment unloading, shifting & erection',
+  peb: 'PEB structures, shed & warehouse works',
+  ibr: 'IBR boiler & steam pipeline works',
+} as const;

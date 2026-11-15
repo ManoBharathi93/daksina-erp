@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { serviceOptions } from './service-options';
 
 export const enquiryStatuses = ['new', 'contacted', 'quoted', 'won', 'closed'] as const;
 export const enquiryInput = z.object({
@@ -6,7 +7,7 @@ export const enquiryInput = z.object({
   name: z.string().trim().min(2).max(100),
   company: z.string().trim().min(2).max(120),
   email: z.email().max(254).transform(value => value.toLowerCase()),
-  service: z.enum(['Boilers & power plants', 'Structural fabrication', 'Process piping & utilities', 'Maintenance & shutdowns', 'Other engineering requirement']),
+  service: z.enum(serviceOptions),
   message: z.string().trim().min(10).max(1500),
   website: z.string().max(0).optional(),
 });
