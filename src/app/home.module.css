@@ -61,6 +61,32 @@
 .clientLogos { display: grid; grid-template-columns: repeat(6, 1fr); gap: 32px; align-items: center; margin-top: 23px; }
 .clientLogos img { width: 125px; height: 49px; object-fit: contain; margin-inline: auto; mix-blend-mode: multiply; filter: grayscale(1); opacity: .7; transition: filter .2s, opacity .2s; }
 .clientLogos img:hover { filter: none; opacity: 1; }
+.clients .clientLogos { grid-template-columns:repeat(6,minmax(0,1fr)); gap:14px; align-items:stretch; }
+.clientLogo { min-width:0; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:7px; padding:12px 5px; border:1px solid var(--line); border-radius:7px; background:#fcfcf8; }
+.clientLogo img { width:112px; height:48px; }
+.clientLogo strong { display:grid; place-items:center; width:112px; height:48px; color:#263b57; font-size:14px; letter-spacing:.08em; }
+.clientLogo span { font-size:10px; font-weight:600; }
+.clientLogo small { color:var(--muted); font-size:8px; }
+.capabilityCarousel { min-width:0; }
+.capabilityTrack { height:470px; display:flex; gap:12px; overflow:hidden; }
+.capabilitySlide { position:relative; flex:1 1 0; min-width:0; border:0; padding:0; overflow:hidden; border-radius:10px; text-align:left; cursor:pointer; color:white; background:#26312d; transition:flex .55s ease,transform .3s ease; }
+.capabilitySlide:hover { transform:translateY(-3px); }
+.capabilitySlide img { object-fit:cover; transition:transform .65s ease; }
+.capabilitySlide:hover img { transform:scale(1.035); }
+.capabilitySlide::after { content:''; position:absolute; inset:0; background:linear-gradient(180deg,rgba(0,0,0,.12),rgba(0,0,0,.72)); }
+.capabilityActive { flex:3.5 1 0; }
+.capabilityOverlay { position:absolute; z-index:1; inset:auto 22px 22px; display:flex; flex-direction:column; gap:10px; }
+.capabilityOverlay strong { font-size:clamp(18px,2.2vw,31px); line-height:1.15; letter-spacing:-.03em; }
+.capabilityTag { font-size:9px; letter-spacing:.12em; color:#f1d9b2; }
+.capabilityDescription { max-width:450px; font-size:13px; line-height:1.7; }
+.capabilityControls { display:flex; justify-content:space-between; align-items:center; gap:15px; margin-top:16px; font-size:12px; }
+.capabilityControls > div { display:flex; gap:7px; }
+.capabilityControls button { width:38px; height:38px; border:1px solid var(--line); border-radius:50%; display:grid; place-items:center; }
+.capabilityControls button:hover { background:#b6242d; color:white; }
+.capabilityControls a { display:flex; gap:7px; align-items:center; color:#a1252b; }
+@media(max-width:760px) { .clients .clientLogos { grid-template-columns:repeat(3,minmax(0,1fr)); } .clientLogo strong { width:auto; } .capabilityTrack { height:360px; } .capabilityActive { flex:4 1 0; } .capabilitySlide:not(.capabilityActive) .capabilityOverlay { display:none; } .capabilityOverlay { inset:auto 15px 16px; } .capabilityOverlay strong { font-size:21px; } .capabilityDescription { font-size:11px; } }
+@media(max-width:440px) { .clients .clientLogos { grid-template-columns:repeat(2,minmax(0,1fr)); } .capabilityTrack { height:330px; gap:7px; } .capabilityControls a { font-size:10px; } }
+@media(prefers-reduced-motion:reduce) { .capabilitySlide,.capabilitySlide img { transition:none; } }
 .section { padding-block: 86px; }
 .sectionHeading { display: flex; align-items: flex-end; justify-content: space-between; gap: 35px; margin-bottom: 38px; }
 .sectionHeading .eyebrow, .workshopCopy .eyebrow { margin-bottom: 15px; }
