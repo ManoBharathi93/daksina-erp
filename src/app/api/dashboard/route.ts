@@ -8,13 +8,15 @@ import {
   invoices,
   invoiceAllocations,
   payrollPeriods,
+  dailyProgressReports,
 } from '@/db/schema';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import { AuthService } from '@/services/auth';
 import { FinancialCalculatorService } from '@/services/financial-calculator';
 import { Decimal } from 'decimal.js';
+import { istToday, presetRange, validRange } from '@/services/dashboard-period';
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
     const session = await AuthService.getSession();
     if (!session) {
@@ -124,7 +126,36 @@ export async function GET() {
       }
     }
 
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
+    const today = istToday(now);
+    const url = new URL(req.url);
+    const defaultRange = presetRange('today', today);
+    const from = url.searchParams.get('from') || defaultRange.from;
+    const to = url.searchParams.get('to') || defaultRange.to;
+    if (!validRange(from, to)) return NextResponse.json({ error: 'Select a valid date range of up to one year.' }, { status: 400 });
+    const expenseRows = await db.select({ expense: projectExpenses, project: projects }).from(projectExpenses)
+      .innerJoin(projects, eq(projectExpenses.projectId, projects.id))
+      .where(and(gte(projectExpenses.expenseDate, from), lte(projectExpenses.expenseDate, to)));
+    const reportRows = await db.select({ report: dailyProgressReports, project: projects }).from(dailyProgressReports)
+      .innerJoin(projects, eq(dailyProgressReports.projectId, projects.id))
+      .where(and(gte(dailyProgressReports.reportDate, from), lte(dailyProgressReports.reportDate, to)));
+    const grouped = new Map<string, { projectId: string; projectCode: string; projectName: string; site: string; count: number; total: Decimal }>();
+    const siteTotals = new Map<string, { site: string; count: number; total: Decimal }>();
+    let approvedExpenses = new Decimal(0);
+    let pendingExpenses = 0;
+    for (const { expense, project } of expenseRows) {
+      if (expense.status === 'pending_approval') { pendingExpenses++; continue; }
+      if (expense.status !== 'approved') continue;
+      approvedExpenses = approvedExpenses.plus(expense.totalAmount);
+      const current = grouped.get(project.id) || { projectId: project.id, projectCode: project.projectCode, projectName: project.name, site: project.siteLocation, count: 0, total: new Decimal(0) };
+      current.count++;
+      current.total = current.total.plus(expense.totalAmount);
+      grouped.set(project.id, current);
+      const currentSite = siteTotals.get(project.siteLocation) || { site: project.siteLocation, count: 0, total: new Decimal(0) };
+      currentSite.count++;
+      currentSite.total = currentSite.total.plus(expense.totalAmount);
+      siteTotals.set(project.siteLocation, currentSite);
+    }
+    const dailyReports = reportRows.filter(({ report }) => report.status === 'submitted');
     const operationalResult = await db.execute(sql`
       SELECT
         (SELECT count(*)::int FROM employees WHERE employment_status IN ('active', 'on_leave')) AS employees,
@@ -132,6 +163,24 @@ export async function GET() {
         (SELECT count(DISTINCT employee_id)::int FROM leave_requests WHERE status = 'approved' AND start_date <= ${today} AND end_date >= ${today}) AS on_leave
     `);
     const counts = operationalResult.rows[0];
+    const attendanceSites = session.role === 'owner_admin' ? await db.execute(sql`
+      WITH checkins AS (
+        SELECT DISTINCT employee_id FROM attendance_records
+        WHERE attendance_date = ${today} AND check_type = 'in' AND review_status IN ('approved', 'auto_approved')
+      ), approved_leaves AS (
+        SELECT DISTINCT employee_id FROM leave_requests
+        WHERE status = 'approved' AND start_date <= ${today} AND end_date >= ${today}
+      )
+      SELECT COALESCE(NULLIF(TRIM(e.assigned_site), ''), 'Unassigned') AS site,
+        count(*)::int AS expected,
+        count(c.employee_id)::int AS present,
+        count(l.employee_id) FILTER (WHERE c.employee_id IS NULL)::int AS on_leave
+      FROM employees e
+      LEFT JOIN checkins c ON c.employee_id = e.id
+      LEFT JOIN approved_leaves l ON l.employee_id = e.id
+      WHERE e.employment_status IN ('active', 'on_leave')
+      GROUP BY 1 ORDER BY 1
+    `) : null;
     const pendingLeave = AuthService.hasPermission(session.role, 'approve_leave') ? await db.execute(sql`SELECT count(*)::int AS count FROM leave_requests WHERE status = 'pending'`) : null;
     const pendingAttendance = AuthService.hasPermission(session.role, 'review_attendance') ? await db.execute(sql`SELECT count(*)::int AS count FROM attendance_records WHERE review_status = 'flagged'`) : null;
     const newEnquiries = session.role === 'owner_admin' ? await db.execute(sql`SELECT count(*)::int AS count FROM website_enquiries WHERE status = 'new'`) : null;
@@ -139,9 +188,15 @@ export async function GET() {
     return NextResponse.json({
       role: session.role,
       operations: { date: today, employees: Number(counts.employees), checkedIn: Number(counts.checked_in), onLeave: Number(counts.on_leave),
+        attendanceSites: attendanceSites ? attendanceSites.rows.map(row => ({ site: String(row.site), expected: Number(row.expected), present: Number(row.present), onLeave: Number(row.on_leave) })) : [],
         pendingLeave: pendingLeave ? Number(pendingLeave.rows[0].count) : null,
         pendingAttendance: pendingAttendance ? Number(pendingAttendance.rows[0].count) : null,
         newEnquiries: newEnquiries ? Number(newEnquiries.rows[0].count) : null },
+      period: session.role === 'owner_admin' ? { from, to, approvedExpenses: approvedExpenses.toFixed(2), approvedExpenseCount: expenseRows.filter(({ expense }) => expense.status === 'approved').length,
+        pendingExpenses, submittedReports: dailyReports.length, reportProjects: new Set(dailyReports.map(({ project }) => project.id)).size,
+        expenseProjects: [...grouped.values()].map(({ total, ...row }) => ({ ...row, total: total.toFixed(2) })).sort((a, b) => Number(b.total) - Number(a.total)),
+        expenseSites: [...siteTotals.values()].map(({ total, ...row }) => ({ ...row, total: total.toFixed(2) })).sort((a, b) => Number(b.total) - Number(a.total)),
+        recentReports: dailyReports.sort((a, b) => b.report.reportDate.localeCompare(a.report.reportDate)).slice(0, 5).map(({ report, project }) => ({ id: report.id, date: report.reportDate, project: project.name, site: project.siteLocation, work: (JSON.parse(report.workItems) as {name:string}[]).map(item => item.name).join(', ') })) } : null,
       summary: {
         ...summary,
         totalPayrollNetPayable: totalPayrollNetPayable.toFixed(2),

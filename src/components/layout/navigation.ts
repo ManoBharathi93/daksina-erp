@@ -1,8 +1,9 @@
-import { LayoutDashboard, Camera, Users, CalendarCheck, Banknote, Briefcase, ShieldCheck, Building2, Clock, UserCog, Inbox, BookOpen } from 'lucide-react';
+import { LayoutDashboard, Camera, Users, CalendarCheck, Banknote, Briefcase, ShieldCheck, Building2, Clock, UserCog, Inbox, BookOpen, ClipboardList } from 'lucide-react';
 
 export const workspaceNavigation = [
   { group: 'Overview', label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, roles: ['owner_admin', 'accountant', 'project_manager'] },
   { group: 'Projects & customers', label: 'Projects', href: '/projects', icon: Briefcase, roles: ['owner_admin', 'project_manager', 'accountant', 'customer_client'] },
+  { group: 'Projects & customers', label: 'Daily reports', href: '/daily-reports', icon: ClipboardList, roles: ['owner_admin', 'project_manager', 'supervisor'] },
   { group: 'Projects & customers', label: 'Customers', href: '/customers', icon: Building2, roles: ['owner_admin', 'project_manager', 'accountant'] },
   { group: 'Projects & customers', label: 'Website enquiries', href: '/admin/enquiries', icon: Inbox, roles: ['owner_admin'] },
   { group: 'People & pay', label: 'Employees', href: '/employees', icon: Users, roles: ['owner_admin', 'hr_manager', 'payroll_manager', 'project_manager', 'supervisor'] },

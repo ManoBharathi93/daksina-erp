@@ -581,6 +581,30 @@ export const projectProgressUpdates = pgTable(
   ]
 );
 
+export const dailyProgressReports = pgTable('daily_progress_reports', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  reportDate: date('report_date').notNull(),
+  status: text('status').notNull().default('draft'),
+  workItems: text('work_items').notNull().default('[]'),
+  manpower: text('manpower').notNull().default('[]'),
+  equipment: text('equipment').notNull().default('[]'),
+  materials: text('materials').notNull().default('[]'),
+  dieselLitres: numeric('diesel_litres', { precision: 10, scale: 2 }).notNull().default('0'),
+  delays: text('delays').notNull().default(''),
+  safetyNotes: text('safety_notes').notNull().default(''),
+  nextWork: text('next_work').notNull().default(''),
+  photos: text('photos').notNull().default('[]'),
+  submittedBy: uuid('submitted_by').notNull().references(() => users.id),
+  submittedAt: timestamp('submitted_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, table => [
+  uniqueIndex('idx_daily_report_project_date').on(table.projectId, table.reportDate),
+  index('idx_daily_report_date').on(table.reportDate),
+  check('daily_report_status_check', sql`${table.status} IN ('draft', 'submitted')`),
+]);
+
 export const projectExpenses = pgTable(
   'project_expenses',
   {

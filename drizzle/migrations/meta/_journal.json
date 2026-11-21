@@ -31,6 +31,7 @@
       "breakpoints": true
     },
     { "idx": 4, "version": "7", "when": 1794659000000, "tag": "0004_website_enquiries", "breakpoints": true },
-    { "idx": 5, "version": "7", "when": 1794662000000, "tag": "0005_trial_file_storage", "breakpoints": true }
+    { "idx": 5, "version": "7", "when": 1794662000000, "tag": "0005_trial_file_storage", "breakpoints": true },
+    { "idx": 6, "version": "7", "when": 1795230000000, "tag": "0006_daily_progress_reports", "breakpoints": true }
   ]
 }

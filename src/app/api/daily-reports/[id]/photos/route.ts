@@ -1,0 +1,138 @@
+import crypto from "crypto";
+import sharp from "sharp";
+import { NextRequest, NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db";
+import { dailyProgressReports, projects } from "@/db/schema";
+import { AuthService } from "@/services/auth";
+import { getStorageProvider } from "@/services/storage";
+import { canWriteDailyReport } from "@/services/daily-report-access";
+
+const stageSchema = z.enum(["before", "during", "completed"]);
+type Photo = { stage: z.infer<typeof stageSchema>; key: string };
+
+async function findReport(id: string) {
+  if (!z.uuid().safeParse(id).success) return null;
+  const [row] = await db
+    .select({ report: dailyProgressReports, project: projects })
+    .from(dailyProgressReports)
+    .innerJoin(projects, eq(dailyProgressReports.projectId, projects.id))
+    .where(eq(dailyProgressReports.id, id))
+    .limit(1);
+  return row || null;
+}
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const session = await AuthService.getSession();
+  if (!session)
+    return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  const { id } = await params;
+  const row = await findReport(id);
+  if (!row)
+    return NextResponse.json({ error: "Report not found." }, { status: 404 });
+  if (
+    row.report.status !== "draft" ||
+    (row.report.submittedBy !== session.userId && session.role !== "owner_admin") ||
+    !canWriteDailyReport(session, row.project)
+  )
+    return NextResponse.json(
+      { error: "Only the author or an administrator can attach photos to a draft." },
+      { status: 403 },
+    );
+  const form = await req.formData();
+  const stage = stageSchema.safeParse(form.get("stage"));
+  const file = form.get("photo");
+  if (
+    !stage.success ||
+    !(file instanceof File) ||
+    file.size > 5_000_000 ||
+    file.size < 100 ||
+    !["image/jpeg", "image/png", "image/webp"].includes(file.type)
+  )
+    return NextResponse.json(
+      { error: "Choose a JPEG, PNG or WebP photo under 5 MB." },
+      { status: 400 },
+    );
+  let buffer: Buffer;
+  try {
+    buffer = await sharp(Buffer.from(await file.arrayBuffer()))
+      .rotate()
+      .resize({
+        width: 1600,
+        height: 1600,
+        fit: "inside",
+        withoutEnlargement: true,
+      })
+      .jpeg({ quality: 80 })
+      .toBuffer();
+  } catch {
+    return NextResponse.json(
+      { error: "Could not read this image." },
+      { status: 400 },
+    );
+  }
+  const storage = getStorageProvider();
+  const key = `daily-reports/${id}/${stage.data}-${crypto.randomBytes(12).toString("hex")}.jpg`;
+  await storage.saveFile(key, buffer, "image/jpeg");
+  const photos = (JSON.parse(row.report.photos) as Photo[]).filter(
+    (p) => p.stage !== stage.data,
+  );
+  const previous = (JSON.parse(row.report.photos) as Photo[]).find(
+    (p) => p.stage === stage.data,
+  );
+  photos.push({ stage: stage.data, key });
+  try {
+    await db
+      .update(dailyProgressReports)
+      .set({ photos: JSON.stringify(photos), updatedAt: new Date() })
+      .where(eq(dailyProgressReports.id, id));
+  } catch {
+    await storage.deleteFile(key);
+    throw new Error("Could not attach photo.");
+  }
+  if (previous) await storage.deleteFile(previous.key).catch(() => undefined);
+  return NextResponse.json({ photos: photos.map((p) => ({ stage: p.stage })) });
+}
+
+export async function GET(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const session = await AuthService.getSession();
+  if (!session)
+    return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  const { id } = await params;
+  const row = await findReport(id);
+  if (!row)
+    return NextResponse.json({ error: "Report not found." }, { status: 404 });
+  if (
+    !(
+      session.role === "owner_admin" ||
+      row.report.submittedBy === session.userId ||
+      (row.report.status === "submitted" &&
+        session.role === "project_manager" &&
+        canWriteDailyReport(session, row.project))
+    )
+  )
+    return NextResponse.json({ error: "Access denied." }, { status: 403 });
+  const stage = stageSchema.safeParse(req.nextUrl.searchParams.get("stage"));
+  const photo = stage.success
+    ? (JSON.parse(row.report.photos) as Photo[]).find(
+        (p) => p.stage === stage.data,
+      )
+    : null;
+  if (!photo)
+    return NextResponse.json({ error: "Photo not found." }, { status: 404 });
+  const { buffer } = await getStorageProvider().readFile(photo.key);
+  return new NextResponse(new Uint8Array(buffer), {
+    headers: {
+      "Content-Type": "image/jpeg",
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
