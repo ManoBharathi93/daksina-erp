@@ -64,6 +64,7 @@ export async function GET(req: NextRequest) {
   const availableProjects = await db.select().from(projects);
   return NextResponse.json({
     role: session.role,
+    totalProjectCount: availableProjects.length,
     availableProjects: availableProjects
       .filter((project) => canWriteDailyReport(session, project))
       .map((project) => ({

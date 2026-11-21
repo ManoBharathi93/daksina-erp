@@ -60,6 +60,7 @@ export default function DailyReportsPage() {
   const [reports, setReports] = useState<Report[]>([]),
     [projects, setProjects] = useState<Project[]>([]);
   const [role, setRole] = useState(""),
+    [totalProjectCount, setTotalProjectCount] = useState(0),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [form, setForm] = useState<Form>(blank),
@@ -87,6 +88,7 @@ export default function DailyReportsPage() {
       setReports(data.reports);
       setProjects(data.availableProjects);
       setRole(data.role);
+      setTotalProjectCount(data.totalProjectCount ?? 0);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load reports.");
     } finally {
@@ -255,15 +257,15 @@ export default function DailyReportsPage() {
                     <RefreshCw size={15} />
                     Refresh
                   </button>
-                  {projects.length > 0 && (
-                    <button
-                      className="workspace-button primary"
-                      onClick={newReport}
-                    >
-                      <Plus size={15} />
-                      File report
-                    </button>
-                  )}
+                  <button
+                    className="workspace-button primary"
+                    onClick={newReport}
+                    disabled={projects.length === 0 || busy}
+                    title={projects.length === 0 ? "A project must be available before filing a report" : undefined}
+                  >
+                    <Plus size={15} />
+                    File report
+                  </button>
                 </>
               )}
             </>
@@ -285,6 +287,7 @@ export default function DailyReportsPage() {
         )}
         {mode === "list" ? (
           <>
+            {projects.length === 0 && !busy && !error && role && <div role="status" className="workspace-panel border-amber-200 bg-amber-50 p-5 text-sm"><h2 className="font-semibold text-amber-950">No project available for your daily report</h2>{totalProjectCount === 0 ? <p className="mt-2 text-amber-900">No projects have been created in this portal yet. An administrator needs to add a customer and project first. After that, supervisors can file a report for that project.</p> : <p className="mt-2 text-amber-900">Projects exist, but none are assigned to your project manager account. Ask an administrator to check the project manager assignment.</p>}{role === "owner_admin" && <Link href="/projects" className="workspace-button mt-3">Set up a project</Link>}</div>}
             <div className="workspace-panel p-4">
               <div className="flex flex-wrap items-end gap-3">
                 <label className="text-xs font-semibold">
@@ -322,7 +325,7 @@ export default function DailyReportsPage() {
                   <h2>Reports</h2>
                   <p>
                     {shown.length} visible report{shown.length === 1 ? "" : "s"}{" "}
-                    · administrators can correct submitted reports with a reason
+                    · {role === "owner_admin" ? "administrators can correct submitted reports with a reason" : "one report per project and date"}
                   </p>
                 </div>
               </div>
@@ -437,7 +440,7 @@ export default function DailyReportsPage() {
                     )}
                   </div>
                 ))}
-                {!shown.length && (
+                {!shown.length && projects.length > 0 && (
                   <p className="workspace-empty">
                     No reports match this view. Choose a project and file the
                     first report.

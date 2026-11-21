@@ -168,7 +168,7 @@ export default function ProjectsPage() {
           </div>
         ) : visibleProjects.length === 0 ? (
           <div className="rounded-xl border border-zinc-200 bg-white p-12 text-center text-sm text-zinc-500">
-            No projects found. Click "New Industrial Project" to initialize a project contract.
+            {projects.length ? 'No projects match these filters.' : currentUser?.role === 'customer_client' ? 'No project is linked to your customer account yet. Contact your Daksina project manager.' : <>No projects have been created yet. <Link href="/customers" className="font-semibold text-red-700 underline">Add a customer</Link>, then select <strong>Add project</strong> here.</>}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
