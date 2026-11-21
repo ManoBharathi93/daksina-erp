@@ -8,6 +8,7 @@ import { dailyProgressReports, projects } from "@/db/schema";
 import { AuthService } from "@/services/auth";
 import { getStorageProvider } from "@/services/storage";
 import { canWriteDailyReport } from "@/services/daily-report-access";
+import { AuditService } from "@/services/audit";
 
 const stageSchema = z.enum(["before", "during", "completed"]);
 type Photo = { stage: z.infer<typeof stageSchema>; key: string };
@@ -35,15 +36,18 @@ export async function POST(
   if (!row)
     return NextResponse.json({ error: "Report not found." }, { status: 404 });
   if (
-    row.report.status !== "draft" ||
+    (row.report.status !== "draft" && session.role !== "owner_admin") ||
     (row.report.submittedBy !== session.userId && session.role !== "owner_admin") ||
     !canWriteDailyReport(session, row.project)
   )
     return NextResponse.json(
-      { error: "Only the author or an administrator can attach photos to a draft." },
+      { error: "Only an administrator can correct photos on a submitted report." },
       { status: 403 },
     );
   const form = await req.formData();
+  const reason = String(form.get("reason") || "").trim();
+  if (row.report.status === "submitted" && (reason.length < 5 || reason.length > 500))
+    return NextResponse.json({ error: "A photo correction reason (5–500 characters) is required." }, { status: 400 });
   const stage = stageSchema.safeParse(form.get("stage"));
   const file = form.get("photo");
   if (
@@ -95,6 +99,7 @@ export async function POST(
     throw new Error("Could not attach photo.");
   }
   if (previous) await storage.deleteFile(previous.key).catch(() => undefined);
+  if (row.report.status === "submitted") await AuditService.log({ actorId: session.userId, actorName: session.fullName, action: "DAILY_REPORT_PHOTO_CORRECTED", entityType: "daily_progress_reports", entityId: id, reason, oldValues: { stage: stage.data, hadPhoto: !!previous }, newValues: { stage: stage.data, hasPhoto: true } });
   return NextResponse.json({ photos: photos.map((p) => ({ stage: p.stage })) });
 }
 

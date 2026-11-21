@@ -27,17 +27,20 @@ export async function PATCH(
   if (!row)
     return NextResponse.json({ error: "Report not found." }, { status: 404 });
   if (
-    row.report.status !== "draft" ||
+    (row.report.status !== "draft" && session.role !== "owner_admin") ||
     (row.report.submittedBy !== session.userId && session.role !== "owner_admin") ||
     !canWriteDailyReport(session, row.project)
   )
     return NextResponse.json(
-      { error: "Only the author or an administrator can edit an unsubmitted draft." },
+      { error: "Only an administrator can correct a submitted report." },
       { status: 403 },
     );
   let input: z.infer<typeof reportInput>;
+  let reason = "";
   try {
-    input = reportInput.parse(await req.json());
+    const body = await req.json();
+    reason = typeof body.reason === "string" ? body.reason.trim() : "";
+    input = reportInput.parse(body);
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Invalid report." },
@@ -52,6 +55,8 @@ export async function PATCH(
       { error: "Project and date cannot be changed after creation." },
       { status: 400 },
     );
+  if (row.report.status === "submitted" && (input.status !== "submitted" || reason.length < 5 || reason.length > 500))
+    return NextResponse.json({ error: "Keep this report submitted and give a correction reason (5–500 characters)." }, { status: 400 });
   const [report] = await db
     .update(dailyProgressReports)
     .set({
@@ -64,7 +69,7 @@ export async function PATCH(
       delays: input.delays,
       safetyNotes: input.safetyNotes,
       nextWork: input.nextWork,
-      submittedAt: input.status === "submitted" ? new Date() : null,
+      submittedAt: input.status === "submitted" ? (row.report.submittedAt || new Date()) : null,
       updatedAt: new Date(),
     })
     .where(eq(dailyProgressReports.id, id))
@@ -73,12 +78,14 @@ export async function PATCH(
     actorId: session.userId,
     actorName: session.fullName,
     action:
-      input.status === "submitted"
+      row.report.status === "submitted" ? "DAILY_REPORT_CORRECTED" : input.status === "submitted"
         ? "DAILY_REPORT_SUBMITTED"
         : "DAILY_REPORT_DRAFT_UPDATED",
     entityType: "daily_progress_reports",
     entityId: id,
-    reason: `${row.project.projectCode} ${input.reportDate}`,
+    reason: row.report.status === "submitted" ? reason : `${row.project.projectCode} ${input.reportDate}`,
+    oldValues: row.report.status === "submitted" ? row.report : undefined,
+    newValues: row.report.status === "submitted" ? report : undefined,
   });
   return NextResponse.json({ report });
 }

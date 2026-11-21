@@ -67,6 +67,7 @@ export default function DailyReportsPage() {
     [mode, setMode] = useState<"list" | "form">("list"),
     [step, setStep] = useState(0);
   const [photoStages, setPhotoStages] = useState<string[]>([]);
+  const [correctionReason, setCorrectionReason] = useState("");
   const [from, setFrom] = useState(""),
     [to, setTo] = useState(""),
     [search, setSearch] = useState(""),
@@ -99,7 +100,7 @@ export default function DailyReportsPage() {
     setForm({
       projectId: report.projectId,
       reportDate: report.reportDate,
-      status: "draft",
+      status: report.status as "draft" | "submitted",
       workItems: report.workItems,
       manpower: report.manpower,
       equipment: report.equipment,
@@ -110,6 +111,7 @@ export default function DailyReportsPage() {
       nextWork: report.nextWork,
     });
     setEditing(report.id);
+    setCorrectionReason("");
     setPhotoStages(report.photos.map((photo) => photo.stage));
     setMode("form");
     setStep(0);
@@ -118,6 +120,7 @@ export default function DailyReportsPage() {
   function newReport() {
     setForm(blank());
     setEditing(null);
+    setCorrectionReason("");
     setPhotoStages([]);
     setMode("form");
     setStep(0);
@@ -141,9 +144,11 @@ export default function DailyReportsPage() {
     setError("");
     try {
       if (!form.projectId) throw new Error("Choose a project.");
+      if (editing && form.status === "submitted" && correctionReason.trim().length < 5) throw new Error("Enter a reason for correcting this submitted report.");
       const payload = {
         ...form,
         status,
+        reason: correctionReason.trim(),
         workItems: form.workItems.filter(
           (item) => item.name.trim() && item.quantity > 0,
         ),
@@ -190,6 +195,7 @@ export default function DailyReportsPage() {
       const body = new FormData();
       body.set("stage", stage);
       body.set("photo", file);
+      if (form.status === "submitted") body.set("reason", correctionReason.trim());
       const response = await fetch(`/api/daily-reports/${id}/photos`, {
         method: "POST",
         body,
@@ -316,7 +322,7 @@ export default function DailyReportsPage() {
                   <h2>Reports</h2>
                   <p>
                     {shown.length} visible report{shown.length === 1 ? "" : "s"}{" "}
-                    · submitted reports are final
+                    · administrators can correct submitted reports with a reason
                   </p>
                 </div>
               </div>
@@ -345,12 +351,12 @@ export default function DailyReportsPage() {
                         >
                           {report.status}
                         </span>
-                        {report.status === "draft" && (
+                        {(report.status === "draft" || role === "owner_admin") && (
                           <button
                             className="workspace-button"
                             onClick={() => edit(report)}
                           >
-                            Continue draft
+                            {report.status === "draft" ? "Continue draft" : "Edit report"}
                           </button>
                         )}
                         <button
@@ -695,6 +701,7 @@ export default function DailyReportsPage() {
               )}
               {step === 2 && (
                 <div className="space-y-5">
+                  {editing && form.status === "submitted" && role === "owner_admin" && <label className="block text-sm font-semibold">Reason for correction *<textarea required minLength={5} maxLength={500} value={correctionReason} onChange={e => setCorrectionReason(e.target.value)} className="mt-2 block min-h-20 w-full rounded-lg border p-3 font-normal" placeholder="Explain what changed for the audit history" /></label>}
                   {(["delays", "safetyNotes", "nextWork"] as const).map(
                     (key) => (
                       <label key={key} className="block text-sm font-semibold">
@@ -717,7 +724,7 @@ export default function DailyReportsPage() {
                     <h2 className="text-sm font-semibold">Site photos</h2>
                     <p className="mt-1 text-xs text-zinc-500">
                       Optional private photos, linked to this project and date.
-                      Saving a photo creates a draft first.
+                      {form.status === "submitted" ? "A correction reason is required when replacing a photo." : "Saving a photo creates a draft first."}
                     </p>
                     <div className="mt-3 grid gap-3 sm:grid-cols-3">
                       {["before", "during", "completed"].map((stage) => (
@@ -755,13 +762,13 @@ export default function DailyReportsPage() {
                 Back
               </button>
               <div className="flex gap-2">
-                <button
+                {form.status !== "submitted" && <button
                   className="workspace-button"
                   disabled={busy}
                   onClick={() => void save("draft")}
                 >
                   Save draft
-                </button>
+                </button>}
                 {step < 2 ? (
                   <button
                     className="workspace-button primary"
@@ -776,7 +783,7 @@ export default function DailyReportsPage() {
                     disabled={busy}
                     onClick={() => void save("submitted")}
                   >
-                    Submit report
+                    {form.status === "submitted" ? "Save corrections" : "Submit report"}
                   </button>
                 )}
               </div>
@@ -785,11 +792,8 @@ export default function DailyReportsPage() {
         )}
         {role === "owner_admin" && mode === "list" && (
           <p className="text-xs text-zinc-500">
-            Project and site expenses are available on{" "}
-            <Link href="/dashboard" className="underline">
-              Company overview
-            </Link>
-            . Expense records are entered from each project page.
+            Review, add and correct costs across projects in{" "}
+            <Link href="/expenses" className="underline">Daily expenses</Link>.
           </p>
         )}
       </div>

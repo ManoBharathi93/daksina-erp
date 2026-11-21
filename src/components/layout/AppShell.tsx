@@ -10,6 +10,8 @@ import {
   X,
   Building2,
   KeyRound,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 
 interface AppShellProps {
@@ -36,6 +38,7 @@ export function AppShell({ children }: AppShellProps) {
   useEffect(() => { const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setMobileMenuOpen(false); }; window.addEventListener('keydown', close); return () => window.removeEventListener('keydown', close); }, []);
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [visiblePasswords, setVisiblePasswords] = useState({ currentPassword: false, newPassword: false, confirmPassword: false });
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [changingPassword, setChangingPassword] = useState(false);
 
@@ -164,9 +167,7 @@ export function AppShell({ children }: AppShellProps) {
             <p className="mt-1 text-xs text-zinc-500">{user?.mustChangePassword ? 'Your temporary password must be replaced before continuing.' : 'Changing your password signs out every active session.'}</p>
             {passwordError && <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{passwordError}</div>}
             <form onSubmit={handleChangePassword} className="mt-5 space-y-4 text-sm">
-              <label className="block font-bold text-zinc-700">Current password<input required type="password" value={passwordForm.currentPassword} onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })} className="mt-1 w-full rounded-lg border p-2.5 font-normal" /></label>
-              <label className="block font-bold text-zinc-700">New password<input required minLength={12} type="password" value={passwordForm.newPassword} onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })} className="mt-1 w-full rounded-lg border p-2.5 font-normal" /></label>
-              <label className="block font-bold text-zinc-700">Confirm new password<input required minLength={12} type="password" value={passwordForm.confirmPassword} onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })} className="mt-1 w-full rounded-lg border p-2.5 font-normal" /></label>
+              {([['currentPassword', 'Current password'], ['newPassword', 'New password'], ['confirmPassword', 'Confirm new password']] as const).map(([field, label]) => <div key={field}><label htmlFor={field} className="block font-bold text-zinc-700">{label}</label><div className="relative mt-1"><input id={field} required minLength={field === 'currentPassword' ? undefined : 12} type={visiblePasswords[field] ? 'text' : 'password'} value={passwordForm[field]} onChange={(e) => setPasswordForm({ ...passwordForm, [field]: e.target.value })} className="w-full rounded-lg border p-2.5 pr-12 font-normal" /><button type="button" aria-label={`${visiblePasswords[field] ? 'Hide' : 'Show'} ${label.toLowerCase()}`} aria-pressed={visiblePasswords[field]} onClick={() => setVisiblePasswords(current => ({ ...current, [field]: !current[field] }))} className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-zinc-500 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-red-600">{visiblePasswords[field] ? <EyeOff size={18} /> : <Eye size={18} />}</button></div></div>)}
               <p className="text-xs text-zinc-500">Use at least 12 characters with uppercase, lowercase, number, and special characters.</p>
               <div className="flex justify-end gap-2 border-t pt-4">{!user?.mustChangePassword && <button type="button" onClick={() => { setPasswordModalOpen(false); setPasswordError(null); }} className="rounded-lg border px-4 py-2 font-semibold">Cancel</button>}<button disabled={changingPassword} className="rounded-lg bg-[#BC2229] px-4 py-2 font-bold text-white disabled:opacity-50">{changingPassword ? 'Changing...' : 'Change Password'}</button></div>
             </form>
