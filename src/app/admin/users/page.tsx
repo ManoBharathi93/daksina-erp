@@ -75,6 +75,19 @@ export default function UserAdministrationPage() {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [credentials, setCredentials] = useState<{ username: string; temporaryPassword: string } | null>(null);
+  const [credentialsCopied, setCredentialsCopied] = useState(false);
+  const [copyError, setCopyError] = useState(false);
+
+  const copyCredentials = async () => {
+    if (!credentials) return;
+    try {
+      await navigator.clipboard.writeText(`${credentials.username}\n${credentials.temporaryPassword}`);
+      setCredentialsCopied(true);
+      setCopyError(false);
+    } catch {
+      setCopyError(true);
+    }
+  };
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -141,7 +154,7 @@ export default function UserAdministrationPage() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Account operation failed.');
-      if (data.credentials) setCredentials(data.credentials);
+      if (data.credentials) { setCredentials(data.credentials); setCredentialsCopied(false); setCopyError(false); }
       setMessage(data.message || (editing ? 'Account updated.' : 'Account created.'));
       setModalOpen(false);
       await loadData();
@@ -168,7 +181,7 @@ export default function UserAdministrationPage() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Operation failed.');
-      if (data.credentials) setCredentials(data.credentials);
+      if (data.credentials) { setCredentials(data.credentials); setCredentialsCopied(false); setCopyError(false); }
       setMessage(data.message || 'Operation completed.');
       await loadData();
     } catch (actionError) {
@@ -201,23 +214,6 @@ export default function UserAdministrationPage() {
           <p className="font-bold">Administrator safety policy</p>
           <p className="mt-1 text-xs">Users cannot choose their own role. The final active owner administrator cannot be demoted or deactivated. Security changes revoke active sessions and every operation is audited.</p>
         </div>
-
-        {credentials && (
-          <div className="rounded-xl border border-indigo-300 bg-indigo-50 p-4 text-sm text-indigo-950">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row">
-              <div>
-                <p className="font-black">Copy these one-time credentials now</p>
-                <p className="mt-2">Username: <code className="rounded bg-white px-2 py-1 font-bold">{credentials.username}</code></p>
-                <p className="mt-2">Temporary password: <code className="rounded bg-white px-2 py-1 font-bold">{credentials.temporaryPassword}</code></p>
-                <p className="mt-2 text-xs">The user must change this password after signing in.</p>
-              </div>
-              <div className="flex items-start gap-2">
-                <button onClick={() => void navigator.clipboard.writeText(`${credentials.username}\n${credentials.temporaryPassword}`)} className="inline-flex items-center gap-1 rounded-lg border bg-white px-3 py-2 font-bold"><Copy className="h-4 w-4" /> Copy</button>
-                <button onClick={() => setCredentials(null)} className="rounded-lg p-2" aria-label="Dismiss credentials"><X className="h-5 w-5" /></button>
-              </div>
-            </div>
-          </div>
-        )}
 
         {error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">{error}</div>}
         {message && <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800"><CheckCircle2 className="h-5 w-5" />{message}</div>}
@@ -280,6 +276,29 @@ export default function UserAdministrationPage() {
               {!editing && <div className="sm:col-span-2 rounded-lg bg-blue-50 p-3 text-xs text-blue-900"><ShieldCheck className="mr-1 inline h-4 w-4" />A one-time temporary password will be generated. The new user must change it at first sign-in.</div>}
               <div className="sm:col-span-2 flex justify-end gap-2 border-t pt-4"><button type="button" onClick={() => setModalOpen(false)} className="rounded-lg border px-4 py-2 font-bold">Cancel</button><button disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-[#BC2229] px-4 py-2 font-bold text-white disabled:opacity-50">{saving && <Loader2 className="h-4 w-4 animate-spin" />}{editing ? 'Save Changes' : 'Create Account'}</button></div>
             </form>
+          </div>
+        </div>
+      )}
+      {credentials && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/70 p-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="one-time-credentials-title" className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="mb-5 flex items-start gap-3">
+              <div className="rounded-xl bg-emerald-50 p-2 text-emerald-700"><KeyRound className="h-5 w-5" /></div>
+              <div>
+                <h2 id="one-time-credentials-title" className="text-xl font-black text-zinc-900">Copy the temporary password</h2>
+                <p className="mt-1 text-sm text-zinc-600">This password is shown only now. Give it privately to the user.</p>
+              </div>
+            </div>
+            <dl className="space-y-3 rounded-xl border bg-zinc-50 p-4">
+              <div><dt className="text-xs font-bold uppercase tracking-wide text-zinc-500">Username</dt><dd className="mt-1 select-all break-all font-mono text-sm font-semibold text-zinc-900">{credentials.username}</dd></div>
+              <div><dt className="text-xs font-bold uppercase tracking-wide text-zinc-500">Temporary password</dt><dd className="mt-1 select-all break-all font-mono text-base font-bold text-zinc-900">{credentials.temporaryPassword}</dd></div>
+            </dl>
+            <p className="mt-3 text-xs text-zinc-600">The user signs in at the portal login page and must change this password before continuing.</p>
+            {copyError && <p role="alert" className="mt-3 text-xs font-semibold text-red-700">Clipboard access was unavailable. Select and copy the details above manually.</p>}
+            <div className="mt-6 flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={() => setCredentials(null)} className="rounded-lg border px-4 py-2 text-sm font-semibold text-zinc-700">I saved these details</button>
+              <button type="button" autoFocus onClick={() => void copyCredentials()} className="inline-flex items-center gap-2 rounded-lg bg-[#BC2229] px-4 py-2 text-sm font-bold text-white"><Copy className="h-4 w-4" />{credentialsCopied ? 'Copied' : 'Copy username and password'}</button>
+            </div>
           </div>
         </div>
       )}
