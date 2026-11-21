@@ -79,7 +79,7 @@ export default function DashboardPage() {
   const [site, setSite] = useState('');
   const [status, setStatus] = useState('');
   async function refresh() {
-    setLoading(true); setError('');
+    setLoading(true); setError(''); setPeriod(null);
     try {
       const response = await fetch('/api/dashboard?' + new URLSearchParams(range));
       const data = await response.json();

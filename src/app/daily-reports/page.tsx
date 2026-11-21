@@ -74,6 +74,7 @@ export default function DailyReportsPage() {
   async function load() {
     setBusy(true);
     setError("");
+    setReports([]);
     try {
       const qs = new URLSearchParams();
       if (from) qs.set("from", from);
