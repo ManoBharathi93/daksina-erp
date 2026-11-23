@@ -794,6 +794,15 @@ export const retentionPolicies = pgTable('retention_policies', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const homepageTheme = pgTable('homepage_theme', {
+  id: integer('id').primaryKey().default(1),
+  background: text('background').notNull().default('#ffffff'),
+  accent: text('accent').notNull().default('#bc2229'),
+  mode: text('mode').notNull().default('light'),
+  updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 // ==============================================================================
 // 9. RELATIONS
 // ==============================================================================

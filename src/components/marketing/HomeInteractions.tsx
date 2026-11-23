@@ -1,15 +1,33 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowUpRight, Menu, X } from 'lucide-react';
+import { ArrowUpRight, Menu, Moon, Sun, X } from 'lucide-react';
 import { serviceOptions } from '@/services/service-options';
 import styles from '@/app/home.module.css';
 
 const navigation = [['Capabilities', '#capabilities'], ['Our work', '#projects'], ['About us', '#about'], ['Client stories', '#testimonials']];
 export function HomeNavigation() {
   const [open, setOpen] = useState(false);
-  return <header className={styles.header}><div className={`${styles.container} ${styles.headerInner}`}><Link href="/" className={styles.brand} aria-label="Daksina Techno Fab home"><Image src="/branding/logo.svg" width={64} height={64} alt="" /><span>DAKSINA<strong>TECHNO FAB</strong></span></Link><nav className={styles.desktopNav} aria-label="Main navigation">{navigation.map(([name, href]) => <a key={href} href={href}>{name}</a>)}</nav><div className={styles.headerActions}><Link className={styles.loginLink} href="/login">Portal login <ArrowUpRight size={14} /></Link><a className={styles.headerCta} href="#contact">Let’s talk <ArrowUpRight size={16} /></a><button className={styles.menuButton} onClick={() => setOpen(!open)} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="mobile-home-nav">{open ? <X /> : <Menu />}</button></div></div>{open && <nav id="mobile-home-nav" className={styles.mobileNav} aria-label="Mobile navigation">{[...navigation, ['Discuss a project', '#contact'], ['Client & team login', '/login']].map(([name, href]) => <a key={href} href={href} onClick={() => setOpen(false)}>{name}<ArrowUpRight size={16} /></a>)}</nav>}</header>;
+  return <header className={styles.header}><div className={`${styles.container} ${styles.headerInner}`}><Link href="/" className={styles.brand} aria-label="Daksina Techno Fab home"><Image src="/branding/logo.svg" width={64} height={64} alt="" /><span>DAKSINA<strong>TECHNO FAB</strong></span></Link><nav className={styles.desktopNav} aria-label="Main navigation">{navigation.map(([name, href]) => <a key={href} href={href}>{name}</a>)}</nav><div className={styles.headerActions}><Link className={styles.loginLink} href="/login">Portal login <ArrowUpRight size={14} /></Link><HomeModeToggle /><a className={styles.headerCta} href="#contact">Let’s talk <ArrowUpRight size={16} /></a><button className={styles.menuButton} onClick={() => setOpen(!open)} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="mobile-home-nav">{open ? <X /> : <Menu />}</button></div></div>{open && <nav id="mobile-home-nav" className={styles.mobileNav} aria-label="Mobile navigation">{[...navigation, ['Discuss a project', '#contact'], ['Client & team login', '/login']].map(([name, href]) => <a key={href} href={href} onClick={() => setOpen(false)}>{name}<ArrowUpRight size={16} /></a>)}</nav>}</header>;
+}
+
+function HomeModeToggle() {
+  const [mode, setMode] = useState<'light' | 'dark'>('light');
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const root = document.getElementById('home-root');
+    if (!root) return;
+    const saved = window.self === window.top ? localStorage.getItem('daksina-home-mode') : null;
+    const next = saved === 'light' || saved === 'dark' ? saved : root.dataset.mode === 'dark' ? 'dark' : 'light';
+    root.dataset.mode = next; setMode(next); setReady(true);
+  }, []);
+  return <button type="button" className={styles.themeToggle} aria-label={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`} title={`Switch to ${mode === 'light' ? 'dark' : 'light'} mode`} onClick={() => {
+    const root = document.getElementById('home-root');
+    const next = (root?.dataset.mode || mode) === 'light' ? 'dark' : 'light';
+    if (root) root.dataset.mode = next;
+    localStorage.setItem('daksina-home-mode', next); setMode(next);
+  }}>{ready && mode === 'dark' ? <Sun size={18} /> : <Moon size={18} />}</button>;
 }
 export function ProjectEnquiry() {
   const key = useRef('');

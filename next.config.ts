@@ -38,6 +38,14 @@ const nextConfig: NextConfig = {
           { key: 'Pragma', value: 'no-cache' },
         ],
       },
+      {
+        // The public homepage may be framed by the same-origin administrator preview only.
+        source: '/',
+        headers: [
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Content-Security-Policy', value: `default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; media-src 'self' blob:` },
+        ],
+      },
     ];
   },
   serverExternalPackages: ['sharp', 'pg', 'bcryptjs', 'exifr'],

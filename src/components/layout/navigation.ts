@@ -1,4 +1,4 @@
-import { LayoutDashboard, Camera, Users, CalendarCheck, Banknote, Briefcase, ShieldCheck, Building2, Clock, UserCog, Inbox, BookOpen, ClipboardList, Receipt } from 'lucide-react';
+import { LayoutDashboard, Camera, Users, CalendarCheck, Banknote, Briefcase, ShieldCheck, Building2, Clock, UserCog, Inbox, BookOpen, ClipboardList, Receipt, Palette } from 'lucide-react';
 
 export const workspaceNavigation = [
   { group: 'Overview', label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, roles: ['owner_admin', 'accountant', 'project_manager'] },
@@ -13,6 +13,7 @@ export const workspaceNavigation = [
   { group: 'People & pay', label: 'Leave requests', href: '/leaves', icon: CalendarCheck, roles: ['owner_admin', 'supervisor', 'hr_manager', 'project_manager', 'payroll_manager', 'employee'] },
   { group: 'People & pay', label: 'Payroll & advances', href: '/payroll', icon: Banknote, roles: ['owner_admin', 'payroll_manager', 'accountant', 'hr_manager'] },
   { group: 'Administration', label: 'Users & access', href: '/admin/users', icon: UserCog, roles: ['owner_admin'] },
+  { group: 'Administration', label: 'Homepage appearance', href: '/admin/homepage', icon: Palette, roles: ['owner_admin'] },
   { group: 'Administration', label: 'Audit history', href: '/audit', icon: ShieldCheck, roles: ['owner_admin'] },
   { group: 'Help', label: 'How to use Daksina TechnoFab Portal', href: '/guide', icon: BookOpen, roles: ['owner_admin', 'hr_manager', 'payroll_manager', 'accountant', 'supervisor', 'project_manager', 'employee', 'customer_client'] },
 ];

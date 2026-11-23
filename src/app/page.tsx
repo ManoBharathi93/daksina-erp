@@ -4,6 +4,10 @@ import Link from 'next/link';
 import { ArrowDown, ArrowRight, ArrowUpRight, Check, Download, Mail, MapPin, Phone, Quote, ShieldCheck } from 'lucide-react';
 import { HomeNavigation, ProjectEnquiry } from '@/components/marketing/HomeInteractions';
 import { CapabilityCarousel } from '@/components/marketing/CapabilityCarousel';
+import { db } from '@/db';
+import { homepageTheme } from '@/db/schema';
+import { eq } from 'drizzle-orm';
+import { defaultHomeTheme, homeThemeStyle, parseHomeTheme } from '@/services/home-theme';
 import { serviceOptions } from '@/services/service-options';
 import styles from './home.module.css';
 
@@ -28,8 +32,18 @@ const projects = [
   { name: 'Bannari Amman Sugars', location: 'Mysore, Karnataka', category: 'HEAVY ENGINEERING', image: 'bannari-boiler', alt: 'Structural erection photographs of the Bannari Amman Sugars boiler project', title: 'Built for demanding capacity.', scope: '48.5 TPH slop-fired boiler erection.', details: 'The portfolio records structural and boiler erection at Bannari Amman Sugars, Mysore, with photographs of the installation and lifting work.', page: 5 },
 ];
 
-export default function HomePage() {
-  return <div className={styles.home}>
+export const dynamic = 'force-dynamic';
+
+export default async function HomePage() {
+  let theme = defaultHomeTheme;
+  try {
+    const [saved] = await db.select().from(homepageTheme).where(eq(homepageTheme.id, 1)).limit(1);
+    theme = parseHomeTheme(saved) || defaultHomeTheme;
+  } catch (error) {
+    // The public website remains usable while the database is starting or before its migration runs.
+    console.warn('[Homepage theme] Using default appearance:', error instanceof Error ? error.message : 'Database unavailable');
+  }
+  return <div id="home-root" data-home-theme data-mode={theme.mode} className={styles.home} style={homeThemeStyle(theme)}>
     <a href="#main-content" className={styles.skipLink}>Skip to content</a>
     <div className={styles.utilityBar}><div className={styles.container}><span><span className={styles.liveDot} /> Based in Mettur. Delivering across India.</span><a href="tel:+919952663923">Let’s talk engineering <ArrowUpRight size={13} /> +91 99526 63923</a></div></div>
     <HomeNavigation />
