@@ -27,7 +27,7 @@ try {
   await page.getByLabel('Your name', { exact: true }).fill('Website Preview');
   await page.getByLabel('Company', { exact: true }).fill('Preview Company');
   await page.getByLabel('Work email', { exact: true }).fill('preview@example.com');
-  await page.locator('#enquiry-service').selectOption('Structural fabrication');
+  await page.locator('#enquiry-service').selectOption('Fabrication workshop & structural works');
   await page.getByLabel('Project brief', { exact: true }).fill('Fabrication enquiry for a project in Salem. Please discuss scope and timeline.');
   await page.route('**/api/enquiries', route => route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ reference: '18609b18-dbe2-49b5-8d44-a1a58f8e8049' }) }));
   await page.getByRole('button', { name: 'Send project enquiry' }).click();
