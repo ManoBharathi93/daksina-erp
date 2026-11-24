@@ -92,6 +92,21 @@
 @media(max-width:760px) { .clients .clientLogos { grid-template-columns:repeat(3,minmax(0,1fr)); } .clientLogo strong { width:auto; } .capabilityTrack { height:360px; gap:8px; } .capabilityActive { flex:5 1 0; } .capabilitySlide:not(.capabilityActive) .capabilityOverlay { display:none; } .capabilityOverlay { inset:auto 15px 16px; } .capabilityOverlay strong { font-size:21px; } .capabilityDescription { font-size:11px; } .capabilityDeckNext { left:70%; width:38px; height:38px; } }
 @media(max-width:440px) { .clients .clientLogos { grid-template-columns:repeat(2,minmax(0,1fr)); } .capabilityTrack { height:330px; gap:7px; } .capabilityControls a { font-size:10px; } }
 @media(prefers-reduced-motion:reduce) { .capabilitySlide,.capabilitySlide img { transition:none; } }
+.capabilityTrack { gap:0; overflow:hidden; border-radius:10px; }
+.capabilitySlide { flex:0 0 54px; border-radius:0; border-right:1px solid rgba(255,255,255,.5); background:var(--theme-page,#fff); color:#222; }
+.capabilitySlide:hover { transform:none; box-shadow:none; }
+.capabilitySlide:not(.capabilityActive) img { opacity:0; }
+.capabilitySlide::after { opacity:0; transition:opacity .35s; }
+.capabilityActive { flex:1 1 auto; min-width:0; color:white; }
+.capabilityActive::after { opacity:1; background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.78)); }
+.capabilityActive img { filter:none; }
+.capabilityRailLabel { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:12px 5px; writing-mode:vertical-rl; transform:rotate(180deg); font-size:11px; font-weight:600; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--theme-ink,#1e2421); }
+.capabilityActive .capabilityRailLabel { display:none; }
+.capabilitySlide:not(.capabilityActive) .capabilityOverlay { opacity:0; pointer-events:none; }
+.capabilityOverlay { transition:opacity .3s; max-width:620px; }
+.capabilityOverlay strong { font-size:clamp(22px,2.7vw,38px); }
+@media(max-width:760px) { .capabilityTrack { overflow-x:auto; scroll-snap-type:x proximity; height:410px; } .capabilitySlide { flex:0 0 38px; } .capabilityActive { flex:0 0 min(72vw,390px); scroll-snap-align:center; } .capabilityRailLabel { font-size:10px; } .capabilitySlide:not(.capabilityActive) .capabilityOverlay { display:flex; opacity:0; } .capabilityDescription { font-size:12px; } }
+@media(prefers-reduced-motion:reduce) { .capabilityOverlay,.capabilitySlide::after { transition:none; } }
 .section { padding-block: 86px; }
 .home #capabilities { background: #ffffff; border-top: 1px solid var(--line); }
 .sectionHeading { display: flex; align-items: flex-end; justify-content: space-between; gap: 35px; margin-bottom: 38px; }

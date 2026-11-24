@@ -635,6 +635,52 @@ export const projectExpenses = pgTable(
   ]
 );
 
+// Workshop stock is an append-only movement ledger. Quantities are positive;
+// the movement kind determines whether they increase or decrease stock.
+export const workshopBills = pgTable('workshop_bills', {
+  id: uuid('id').primaryKey().defaultRandom(), billMonth: date('bill_month').notNull().unique(),
+  amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+  status: text('status').notNull().default('unpaid'), paymentDate: date('payment_date'),
+  notes: text('notes'), createdBy: uuid('created_by').notNull().references(() => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, table => [check('workshop_bills_amount_check', sql`${table.amount} > 0`)]);
+
+export const workshopMovements = pgTable('workshop_movements', {
+  id: uuid('id').primaryKey().defaultRandom(), kind: text('kind').notNull(),
+  material: text('material').notNull(), materialType: text('material_type'),
+  quantity: numeric('quantity', { precision: 16, scale: 3 }).notNull(), unit: text('unit').notNull(),
+  entryDate: date('entry_date').notNull(), supplier: text('supplier'), invoiceNumber: text('invoice_number'),
+  amount: numeric('amount', { precision: 14, scale: 2 }), batchReference: text('batch_reference'),
+  projectId: uuid('project_id').references(() => projects.id), notes: text('notes'),
+  createdBy: uuid('created_by').notNull().references(() => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, table => [index('idx_workshop_movement_material').on(table.material, table.unit),
+  check('workshop_movement_kind_check', sql`${table.kind} IN ('inward','consumption','production','dispatch')`),
+  check('workshop_movement_quantity_check', sql`${table.quantity} > 0`)]);
+
+export const projectConsumables = pgTable('project_consumables', {
+  id: uuid('id').primaryKey().defaultRandom(), projectId: uuid('project_id').notNull().references(() => projects.id),
+  category: text('category').notNull(), material: text('material').notNull(), specification: text('specification'),
+  quantity: numeric('quantity', { precision: 16, scale: 3 }).notNull(), unit: text('unit').notNull(),
+  entryDate: date('entry_date').notNull(), amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+  notes: text('notes'), expenseId: uuid('expense_id').notNull().unique().references(() => projectExpenses.id),
+  createdBy: uuid('created_by').notNull().references(() => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, table => [index('idx_consumables_project_date').on(table.projectId, table.entryDate),
+  check('project_consumables_quantity_check', sql`${table.quantity} > 0 AND ${table.amount} >= 0`)]);
+
+export const projectTransportation = pgTable('project_transportation', {
+  id: uuid('id').primaryKey().defaultRandom(), projectId: uuid('project_id').notNull().references(() => projects.id),
+  invoiceNumber: text('invoice_number').notNull(), invoiceDate: date('invoice_date').notNull(),
+  transportDate: date('transport_date').notNull(), amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+  transporter: text('transporter').notNull(), vehicleNumber: text('vehicle_number').notNull(),
+  invoiceStorageKey: text('invoice_storage_key'), invoiceFileName: text('invoice_file_name'),
+  notes: text('notes'), expenseId: uuid('expense_id').notNull().unique().references(() => projectExpenses.id),
+  createdBy: uuid('created_by').notNull().references(() => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, table => [index('idx_transport_project_date').on(table.projectId, table.transportDate),
+  check('project_transport_amount_check', sql`${table.amount} > 0`)]);
+
 export const projectCommitments = pgTable(
   'project_commitments',
   {

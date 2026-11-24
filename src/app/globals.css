@@ -99,6 +99,8 @@ body {
 .workspace-tabs { display:flex; gap:6px; border-bottom:1px solid #dfe2d9; margin-bottom:22px; }
 .workspace-tabs button { padding:12px 17px; font-size:13px; color:#73796e; border-bottom:2px solid transparent; }
 .workspace-tabs button[aria-pressed=true] { color:#a4232b; font-weight:650; border-bottom-color:#bc2229; }
+.workspace-tabs a { padding:12px 17px; font-size:13px; color:#73796e; border-bottom:2px solid transparent; }
+.workspace-tabs a[aria-current=page] { color:#a4232b; font-weight:650; border-bottom-color:#bc2229; }
 .workspace-empty { padding:40px 24px; text-align:center; color:#72796e; font-size:13px; line-height:1.8; }
 @media(max-width:1024px) { .workspace-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .workspace-content { padding:22px; } }
 @media(max-width:640px) { .workspace-heading { align-items:flex-start; flex-direction:column; } .workspace-heading h1 { font-size:25px; } .workspace-content { padding:18px 14px; } .workspace-topbar { padding:12px 16px; min-height:64px; } .workspace-metric { padding:15px; } .workspace-metrics { gap:10px; } .workspace-panel-heading { padding:17px; } }

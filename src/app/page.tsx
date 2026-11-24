@@ -8,7 +8,6 @@ import { db } from '@/db';
 import { homepageTheme } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { defaultHomeTheme, homeThemeStyle, parseHomeTheme } from '@/services/home-theme';
-import { serviceOptions } from '@/services/service-options';
 import styles from './home.module.css';
 
 export const metadata: Metadata = {
@@ -19,12 +18,15 @@ export const metadata: Metadata = {
 };
 
 const services = [
-  { name: serviceOptions.boiler, text: 'Industrial boiler erection, pressure parts and mechanical installation.', tag: 'BOILER INSTALLATION', image: '/company/mrf-boilers.webp' },
-  { name: serviceOptions.esp, text: 'ESP equipment supply, structural erection, ducting and mechanical assembly.', tag: 'EMISSIONS CONTROL', image: '/company/bannari-boiler.webp' },
-  { name: serviceOptions.piping, text: 'Fabrication and installation of process, steam and utility pipelines.', tag: 'PROCESS PIPING', image: '/company/ansell-utilities.webp' },
-  { name: serviceOptions.fabrication, text: 'In-house structural fabrication in Mettur with flexible production scaling.', tag: 'FABRICATION', image: '/company/mettur-workshop.webp' },
-  { name: serviceOptions.maintenance, text: 'Plant shutdowns, repairs and breakdown support from skilled site teams.', tag: 'PLANT MAINTENANCE', image: '/company/industrial-plant.webp' },
-  { name: serviceOptions.peb, text: 'Industrial shed, warehouse and steel structure fabrication and erection.', tag: 'INDUSTRIAL STRUCTURES', image: '/company/bannari-boiler.webp' },
+  { name: 'Boiler Engineering', text: 'Complete boiler erection, installation, commissioning and maintenance solutions for industrial plants.', tag: '01 / BOILER ENGINEERING', image: '/company/capabilities/boiler.webp' },
+  { name: 'ESP Systems', text: 'ESP fabrication, supply, structural erection and installation for industrial emission control.', tag: '02 / ESP SYSTEMS', image: '/company/capabilities/esp.webp' },
+  { name: 'Industrial Chimneys', text: 'Complete steel chimney fabrication, erection and commissioning for project-specific heights and requirements.', tag: '03 / INDUSTRIAL CHIMNEYS', image: '/company/capabilities/chimney.webp' },
+  { name: 'Industrial Piping', text: 'Precision fabrication and installation of SS, MS, CS and alloy steel piping systems.', tag: '04 / INDUSTRIAL PIPING', image: '/company/capabilities/piping.webp' },
+  { name: 'Industrial Skilled Manpower, Equipment & Material Supplies', text: 'Reliable supply of skilled industrial manpower, project equipment, machinery and essential materials for industrial projects.', tag: '05 / INDUSTRIAL SUPPLIES', image: '/company/capabilities/manpower.webp' },
+  { name: 'Industrial Metal Pallets', text: 'Manufacturing and supply of heavy-duty customised metal pallets. A key supplier to Kajaria’s Perundurai production plant.', tag: '06 / METAL PALLETS', image: '/company/capabilities/metal-pallets.webp' },
+  { name: 'Fabrication Workshop & Structural Works', text: 'In-house fabrication facility at Mettur, Salem, with 250 MT monthly production capacity and large-scale structural fabrication capabilities.', tag: '07 / FABRICATION WORKSHOP', image: '/company/capabilities/workshop.webp' },
+  { name: 'Industrial Tanks & Vessels', text: 'Customised SS and MS storage tanks, pressure vessels and industrial vessel fabrication.', tag: '08 / TANKS & VESSELS', image: '/company/capabilities/tanks.webp' },
+  { name: 'Heavy Equipment Handling & Erection', text: 'Specialised heavy equipment unloading, shifting, positioning, alignment and industrial machinery erection.', tag: '09 / HEAVY EQUIPMENT', image: '/company/capabilities/heavy-handling.webp' },
 ];
 const projects = [
   { name: 'MRF Tyres', location: 'Perambalur, Tamil Nadu', category: 'BOILER ERECTION', image: 'mrf-boilers', alt: 'Boiler installation at MRF Tyres featured in the company profile', title: 'Powering industrial operations.', scope: '2 × 35 TPH Thermax boiler erection.', details: 'The company profile documents the Perambalur boiler erection project during 2021–2022, alongside MRF coal handling, ESP and fire protection work at other sites.', page: 6 },

@@ -1,7 +1,10 @@
-import { LayoutDashboard, Camera, Users, CalendarCheck, Banknote, Briefcase, ShieldCheck, Building2, Clock, UserCog, Inbox, BookOpen, ClipboardList, Receipt, Palette } from 'lucide-react';
+import { LayoutDashboard, Camera, Users, CalendarCheck, Banknote, Briefcase, ShieldCheck, Building2, Clock, UserCog, Inbox, BookOpen, ClipboardList, Receipt, Palette, Factory, Truck, Boxes } from 'lucide-react';
 
 export const workspaceNavigation = [
   { group: 'Overview', label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, roles: ['owner_admin', 'accountant', 'project_manager'] },
+  { group: 'Workshop', label: 'Workshop records', href: '/operations/workshop', icon: Factory, roles: ['owner_admin', 'project_manager', 'accountant'] },
+  { group: 'Sites / Projects', label: 'Consumables', href: '/operations/consumables', icon: Boxes, roles: ['owner_admin', 'project_manager', 'supervisor', 'accountant'] },
+  { group: 'Sites / Projects', label: 'Transportation', href: '/operations/transport', icon: Truck, roles: ['owner_admin', 'project_manager', 'supervisor', 'accountant'] },
   { group: 'Projects & customers', label: 'Projects', href: '/projects', icon: Briefcase, roles: ['owner_admin', 'project_manager', 'accountant', 'customer_client'] },
   { group: 'Projects & customers', label: 'Daily reports', href: '/daily-reports', icon: ClipboardList, roles: ['owner_admin', 'project_manager', 'supervisor'] },
   { group: 'Projects & customers', label: 'Daily expenses', href: '/expenses', icon: Receipt, roles: ['owner_admin'] },
