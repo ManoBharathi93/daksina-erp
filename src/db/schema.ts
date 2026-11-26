@@ -760,6 +760,36 @@ export const invoices = pgTable(
   ]
 );
 
+// Company-wide monthly billing register. Entries are grouped by invoice date,
+// regardless of customer or project; payments remain separate audit records.
+export const monthlyInvoices = pgTable('monthly_invoices', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  invoiceNumber: text('invoice_number').notNull().unique(),
+  invoiceDate: date('invoice_date').notNull(),
+  company: text('company').notNull(),
+  description: text('description').notNull(),
+  basicAmount: numeric('basic_amount', { precision: 16, scale: 2 }).notNull(),
+  gstPercent: numeric('gst_percent', { precision: 6, scale: 2 }).notNull(),
+  gstAmount: numeric('gst_amount', { precision: 16, scale: 2 }).notNull(),
+  totalAmount: numeric('total_amount', { precision: 16, scale: 2 }).notNull(),
+  invoiceStorageKey: text('invoice_storage_key'),
+  invoiceFileName: text('invoice_file_name'),
+  createdBy: uuid('created_by').notNull().references(() => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, table => [index('idx_monthly_invoices_date').on(table.invoiceDate), index('idx_monthly_invoices_company').on(table.company)]);
+
+export const monthlyInvoicePayments = pgTable('monthly_invoice_payments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  invoiceId: uuid('invoice_id').notNull().references(() => monthlyInvoices.id, { onDelete: 'restrict' }),
+  receivedDate: date('received_date').notNull(),
+  amount: numeric('amount', { precision: 16, scale: 2 }).notNull(),
+  receiptStorageKey: text('receipt_storage_key'),
+  receiptFileName: text('receipt_file_name'),
+  note: text('note'),
+  createdBy: uuid('created_by').notNull().references(() => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, table => [index('idx_monthly_invoice_payments_invoice').on(table.invoiceId)]);
+
 export const customerReceipts = pgTable(
   'customer_receipts',
   {
