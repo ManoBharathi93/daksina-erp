@@ -790,6 +790,39 @@ export const monthlyInvoicePayments = pgTable('monthly_invoice_payments', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, table => [index('idx_monthly_invoice_payments_invoice').on(table.invoiceId)]);
 
+// Customer purchase orders received by Daksina. The original value is kept
+// separately from append-only additional orders so revisions remain visible.
+export const customerPurchaseOrders = pgTable('customer_purchase_orders', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  poNumber: text('po_number').notNull(),
+  poDate: date('po_date').notNull(),
+  customerId: uuid('customer_id').notNull().references(() => customers.id),
+  projectId: uuid('project_id').notNull().references(() => projects.id),
+  siteLocation: text('site_location').notNull(),
+  workDescription: text('work_description').notNull(),
+  basicValue: numeric('basic_value', { precision: 16, scale: 2 }).notNull(),
+  gstPercent: numeric('gst_percent', { precision: 6, scale: 2 }).notNull(),
+  status: text('status').notNull().default('active'),
+  documentKey: text('document_key'),
+  documentFileName: text('document_file_name'),
+  createdBy: uuid('created_by').notNull().references(() => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, table => [uniqueIndex('uq_customer_purchase_order').on(table.customerId, table.poNumber), index('idx_customer_po_date').on(table.poDate), index('idx_customer_po_project').on(table.projectId)]);
+
+export const customerPoAdditions = pgTable('customer_po_additions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  poId: uuid('po_id').notNull().references(() => customerPurchaseOrders.id, { onDelete: 'restrict' }),
+  additionDate: date('addition_date').notNull(),
+  amount: numeric('amount', { precision: 16, scale: 2 }).notNull(),
+  reference: text('reference').notNull(),
+  note: text('note'),
+  documentKey: text('document_key'),
+  documentFileName: text('document_file_name'),
+  createdBy: uuid('created_by').notNull().references(() => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, table => [index('idx_customer_po_additions_po').on(table.poId)]);
+
 export const customerReceipts = pgTable(
   'customer_receipts',
   {
