@@ -98,6 +98,7 @@ export async function GET(
       salaryStructure: structure,
       documents: docs,
       canManageDocuments: canViewDocuments,
+      canManagePay: AuthService.hasPermission(session.role, 'manage_employees'),
       leaveAllocations: allocations,
     };
 

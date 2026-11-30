@@ -94,6 +94,23 @@ describe('PayrollCalculatorService', () => {
     expect(res.daEarned).toBe('3333.33');
   });
 
+  it('pays a daily wage for payable days and respects zero statutory rates', () => {
+    const result = PayrollCalculatorService.calculatePayslip({
+      employeeId: 'emp-daily', employeeCode: 'DTF-099', employeeName: 'Daily Worker',
+      structure: {
+        ...sampleStructure, payBasis: 'daily', basicPay: '800.00',
+        dearnessAllowance: '0', houseRentAllowance: '0', conveyanceAllowance: '0', specialAllowance: '0',
+        providentFundEmployeePercent: '0', providentFundEmployerPercent: '0',
+        esiEmployeePercent: '0', esiEmployerPercent: '0', professionalTaxMonthly: '0',
+      },
+      totalCalendarDays: 30, daysPresent: 12, paidLeaveDays: 0, paidHolidays: 0, unpaidLeaveDays: 0,
+    });
+    expect(result.basicEarned).toBe('9600.00');
+    expect(result.pfEmployee).toBe('0.00');
+    expect(result.esiEmployee).toBe('0.00');
+    expect(result.netPayable).toBe('9600.00');
+  });
+
   it('never invents pay or allows payable days above the calendar period', () => {
     const noAttendance = PayrollCalculatorService.calculatePayslip({
       employeeId: 'emp-103', employeeCode: 'DTF-003', employeeName: 'No Attendance',

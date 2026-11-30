@@ -137,6 +137,7 @@ export async function POST(
           id: structure.id,
           name: structure.name,
           basicPay: structure.basicPay,
+          payBasis: structure.payBasis as 'monthly' | 'daily',
           dearnessAllowance: structure.dearnessAllowance,
           houseRentAllowance: structure.houseRentAllowance,
           conveyanceAllowance: structure.conveyanceAllowance,

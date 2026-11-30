@@ -6,6 +6,7 @@ export interface SalaryStructureConfig {
   id: string;
   name: string;
   basicPay: number | string;
+  payBasis?: 'monthly' | 'daily';
   dearnessAllowance: number | string;
   houseRentAllowance: number | string;
   conveyanceAllowance: number | string;
@@ -102,7 +103,9 @@ export class PayrollCalculatorService {
     const otRate = new Decimal(input.structure.overtimeRatePerHour || 0);
     const otherAllowances = new Decimal(input.otherAllowances || 0);
 
-    const basicEarned = basicBase.times(attendanceFactor);
+    const basicEarned = input.structure.payBasis === 'daily'
+      ? basicBase.times(payableDays)
+      : basicBase.times(attendanceFactor);
     const daEarned = daBase.times(attendanceFactor);
     const hraEarned = hraBase.times(attendanceFactor);
     const conveyanceEarned = conveyanceBase.times(attendanceFactor);
@@ -120,15 +123,15 @@ export class PayrollCalculatorService {
     // 3. Deductions Calculation
     // PF is calculated on Basic + DA
     const pfWage = basicEarned.plus(daEarned);
-    const pfEmpPct = new Decimal(input.structure.providentFundEmployeePercent || 12).dividedBy(100);
-    const pfEmprPct = new Decimal(input.structure.providentFundEmployerPercent || 12).dividedBy(100);
+    const pfEmpPct = new Decimal(input.structure.providentFundEmployeePercent ?? 12).dividedBy(100);
+    const pfEmprPct = new Decimal(input.structure.providentFundEmployerPercent ?? 12).dividedBy(100);
 
     const pfEmployee = pfWage.times(pfEmpPct);
     const pfEmployer = pfWage.times(pfEmprPct);
 
     // ESI is calculated on Gross Earnings (applicable if gross <= 21,000 threshold or configured)
-    const esiEmpPct = new Decimal(input.structure.esiEmployeePercent || 0.75).dividedBy(100);
-    const esiEmprPct = new Decimal(input.structure.esiEmployerPercent || 3.25).dividedBy(100);
+    const esiEmpPct = new Decimal(input.structure.esiEmployeePercent ?? 0.75).dividedBy(100);
+    const esiEmprPct = new Decimal(input.structure.esiEmployerPercent ?? 3.25).dividedBy(100);
 
     const esiEmployee = grossEarnings.times(esiEmpPct);
     const esiEmployer = grossEarnings.times(esiEmprPct);

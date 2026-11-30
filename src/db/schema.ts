@@ -306,6 +306,7 @@ export const salaryStructures = pgTable('salary_structures', {
   effectiveFrom: date('effective_from').notNull(),
   effectiveTo: date('effective_to'),
   basicPay: numeric('basic_pay', { precision: 12, scale: 2 }).notNull(),
+  payBasis: text('pay_basis').notNull().default('monthly'), // monthly | daily
   dearnessAllowance: numeric('dearness_allowance', { precision: 12, scale: 2 }).notNull().default('0.00'),
   houseRentAllowance: numeric('house_rent_allowance', { precision: 12, scale: 2 }).notNull().default('0.00'),
   conveyanceAllowance: numeric('conveyance_allowance', { precision: 12, scale: 2 }).notNull().default('0.00'),

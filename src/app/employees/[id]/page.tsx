@@ -34,6 +34,11 @@ export default function EmployeeDetailPage() {
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState<{ type: string; text: string } | null>(null);
+  const [editingPay, setEditingPay] = useState(false);
+  const [paySaving, setPaySaving] = useState(false);
+  const [payBasis, setPayBasis] = useState<'monthly' | 'daily'>('monthly');
+  const [basicPay, setBasicPay] = useState('');
+  const [overtimeRatePerHour, setOvertimeRatePerHour] = useState('0');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -44,6 +49,9 @@ export default function EmployeeDetailPage() {
       if (res.ok) {
         const data = await res.json();
         setEmployee(data.employee);
+        setPayBasis(data.employee.salaryStructure?.payBasis === 'daily' ? 'daily' : data.employee.employmentType === 'daily_wage' && !data.employee.salaryStructure ? 'daily' : 'monthly');
+        setBasicPay(data.employee.salaryStructure?.basicPay ?? '');
+        setOvertimeRatePerHour(data.employee.salaryStructure?.overtimeRatePerHour ?? '0');
       }
     } catch {
       // Ignore
@@ -94,6 +102,27 @@ export default function EmployeeDetailPage() {
       setMessage({ type: 'error', text: 'Network connection failed during upload.' });
     } finally {
       setUploading(false);
+    }
+  };
+
+  const savePay = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPaySaving(true);
+    try {
+      const res = await fetch(`/api/employees/${employeeId}/pay`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ payBasis, basicPay, overtimeRatePerHour }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Unable to save pay.');
+      setEditingPay(false);
+      setMessage({ type: 'success', text: 'Pay terms saved. Review the next payroll calculation before approval.' });
+      await fetchProfile();
+    } catch (error) {
+      setMessage({ type: 'error', text: error instanceof Error ? error.message : 'Unable to save pay.' });
+    } finally {
+      setPaySaving(false);
     }
   };
 
@@ -224,18 +253,23 @@ export default function EmployeeDetailPage() {
                   </div>
                 </div>
 
-                {/* Salary Structure Reference (If Authorized) */}
-                {employee.salaryStructure && (
+                {/* Pay terms are private to the employee and authorized payroll roles. */}
+                {(employee.salaryStructure || employee.canManagePay) && (
                   <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
-                    <h2 className="text-sm font-bold uppercase tracking-wider text-[#424143] mb-3 flex items-center gap-2">
-                      <Shield className="h-4 w-4 text-emerald-700" />
-                      <span>Configured Salary Structure: {employee.salaryStructure.name}</span>
-                    </h2>
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-[#424143]">
+                        <Shield className="h-4 w-4 text-emerald-700" /> Pay & wage details
+                      </h2>
+                      {employee.canManagePay && <button type="button" onClick={() => setEditingPay(!editingPay)} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-bold text-zinc-800 hover:bg-zinc-50">{editingPay ? 'Cancel' : employee.salaryStructure ? 'Change pay' : 'Set pay'}</button>}
+                    </div>
+                    {!employee.salaryStructure && <p className="text-sm text-amber-800">No pay rate is set. This employee will be excluded from payroll until HR or an administrator sets one.</p>}
+                    {employee.salaryStructure && <>
+                    <p className="mb-3 text-xs text-zinc-500">Effective from {employee.salaryStructure.effectiveFrom}. Existing approved payslips are unchanged.</p>
 
                     <div className="grid grid-cols-3 gap-4 text-xs">
                       <div>
-                        <span className="text-zinc-400 block">Basic Pay</span>
-                        <span className="font-bold text-zinc-800">₹{employee.salaryStructure.basicPay}</span>
+                        <span className="text-zinc-400 block">{employee.salaryStructure.payBasis === 'daily' ? 'Daily wage' : 'Monthly basic salary'}</span>
+                        <span className="font-bold text-zinc-800">₹{employee.salaryStructure.basicPay}/{employee.salaryStructure.payBasis === 'daily' ? 'day' : 'month'}</span>
                       </div>
                       <div>
                         <span className="text-zinc-400 block">Dearness Allowance (DA)</span>
@@ -247,17 +281,31 @@ export default function EmployeeDetailPage() {
                       </div>
                       <div>
                         <span className="text-zinc-400 block">PF Contribution</span>
-                        <span className="font-semibold text-zinc-700">12.00% Employee / 12.00% Employer</span>
+                        <span className="font-semibold text-zinc-700">{employee.salaryStructure.providentFundEmployeePercent}% Employee / {employee.salaryStructure.providentFundEmployerPercent}% Employer</span>
                       </div>
                       <div>
                         <span className="text-zinc-400 block">ESI Contribution</span>
-                        <span className="font-semibold text-zinc-700">{employee.salaryStructure.esiEmployeePercent}%</span>
+                        <span className="font-semibold text-zinc-700">{employee.salaryStructure.esiEmployeePercent}% Employee / {employee.salaryStructure.esiEmployerPercent}% Employer</span>
                       </div>
                       <div>
                         <span className="text-zinc-400 block">Overtime Rate</span>
                         <span className="font-bold text-[#BC2229]">₹{employee.salaryStructure.overtimeRatePerHour}/hr</span>
                       </div>
                     </div>
+                    </>}
+                    {editingPay && employee.canManagePay && <form onSubmit={savePay} className="mt-5 grid gap-3 border-t border-zinc-200 pt-4 text-sm sm:grid-cols-2">
+                      <label className="font-semibold text-zinc-700">Pay type
+                        <select value={payBasis} onChange={(e) => setPayBasis(e.target.value as 'monthly' | 'daily')} className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2"><option value="monthly">Monthly salary</option><option value="daily">Daily wage</option></select>
+                      </label>
+                      <label className="font-semibold text-zinc-700">{payBasis === 'daily' ? 'Basic wage per day (₹)' : 'Basic salary per month (₹)'}
+                        <input type="number" min="0.01" step="0.01" required value={basicPay} onChange={(e) => setBasicPay(e.target.value)} className="mt-1 w-full rounded-lg border border-zinc-300 p-2" />
+                      </label>
+                      <label className="font-semibold text-zinc-700">Overtime rate per hour (₹)
+                        <input type="number" min="0" step="0.01" required value={overtimeRatePerHour} onChange={(e) => setOvertimeRatePerHour(e.target.value)} className="mt-1 w-full rounded-lg border border-zinc-300 p-2" />
+                      </label>
+                      <div className="flex items-end"><button disabled={paySaving} className="rounded-lg bg-[#BC2229] px-4 py-2 font-bold text-white disabled:opacity-50">{paySaving ? 'Saving…' : 'Save pay details'}</button></div>
+                      <p className="sm:col-span-2 text-xs text-zinc-500">Monthly pay is prorated by payable days. Daily wage is multiplied by payable days. Existing allowances and statutory settings are carried forward when changing a rate.</p>
+                    </form>}
                   </div>
                 )}
               </div>
