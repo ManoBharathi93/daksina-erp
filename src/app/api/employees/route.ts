@@ -116,7 +116,7 @@ export async function POST(req: NextRequest) {
 
     const documentInputs = [
       { field: 'aadhaarDocument', category: 'identity_aadhaar', name: 'Aadhaar Card', required: true },
-      { field: 'panDocument', category: 'identity_pan', name: 'PAN Card', required: true },
+      { field: 'panDocument', category: 'identity_pan', name: 'PAN Card', required: false },
       { field: 'drivingLicenceDocument', category: 'identity_driving_licence', name: 'Driving Licence', required: false },
       { field: 'esppDocument', category: 'identity_espp', name: 'ESPP Document', required: false },
     ] as const;
@@ -252,7 +252,7 @@ export async function POST(req: NextRequest) {
 
       return NextResponse.json({
         success: true,
-        message: `Employee ${employeeCode} onboarded successfully with mandatory identity documents.`,
+        message: `Employee ${employeeCode} onboarded successfully.`,
         employee: newEmp,
         credentials: temporaryPassword ? { username: employeeCode, temporaryPassword } : null,
       });

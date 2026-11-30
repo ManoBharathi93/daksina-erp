@@ -62,6 +62,7 @@ export async function GET() {
         .from(users)
         .leftJoin(employees, eq(employees.userId, users.id))
         .leftJoin(customers, eq(customers.portalUserId, users.id))
+        .where(isNull(users.archivedAt))
         .orderBy(users.fullName),
       db
         .select({ userId: sessions.userId, count: sql<number>`count(*)::int` })

@@ -54,6 +54,7 @@ export const users = pgTable(
     role: text('role').notNull().default('employee'), // owner_admin | hr_manager | payroll_manager | project_manager | supervisor | accountant | employee
     phone: text('phone'),
     isActive: boolean('is_active').notNull().default(true),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
     mustChangePassword: boolean('must_change_password').notNull().default(false),
     passwordChangedAt: timestamp('password_changed_at', { withTimezone: true }),
     mfaEnabled: boolean('mfa_enabled').notNull().default(false),

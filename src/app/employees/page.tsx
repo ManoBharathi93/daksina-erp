@@ -77,14 +77,14 @@ export default function EmployeesPage() {
     setErrorMsg(null);
 
     try {
-      if (!documents.aadhaar || !documents.pan) {
-        setErrorMsg('Aadhaar Card and PAN Card documents are mandatory.');
+      if (!documents.aadhaar) {
+        setErrorMsg('Aadhaar Card document is mandatory.');
         return;
       }
       const formData = new FormData();
       formData.append('employee', JSON.stringify(newEmp));
       formData.append('aadhaarDocument', documents.aadhaar);
-      formData.append('panDocument', documents.pan);
+      if (documents.pan) formData.append('panDocument', documents.pan);
       if (documents.drivingLicence) formData.append('drivingLicenceDocument', documents.drivingLicence);
       if (documents.espp) formData.append('esppDocument', documents.espp);
 
@@ -216,7 +216,7 @@ export default function EmployeesPage() {
             <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl overflow-y-auto max-h-[90vh]">
               <h3 className="text-lg font-bold text-[#424143]">Add an employee</h3>
               <p className="mt-0.5 text-xs text-zinc-500">
-                Enter their details and attach Aadhaar and PAN documents. An employee code is created automatically.
+                Enter their details and attach an Aadhaar document. PAN can be added now or later. An employee code is created automatically.
               </p>
 
               {errorMsg && (
@@ -341,10 +341,9 @@ export default function EmployeesPage() {
                       />
                     </label>
                     <label className="font-bold text-zinc-700">
-                      PAN Card *
+                      PAN Card (Optional)
                       <input
                         type="file"
-                        required
                         accept="image/jpeg,image/png,image/webp,application/pdf"
                         onChange={(event) => setDocuments({ ...documents, pan: event.target.files?.[0] || null })}
                         className="mt-1 block w-full rounded border border-zinc-300 bg-white p-2 font-normal"

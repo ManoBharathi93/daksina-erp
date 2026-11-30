@@ -13,6 +13,7 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
+  Trash2,
   UserCog,
   X,
 } from 'lucide-react';
@@ -189,6 +190,27 @@ export default function UserAdministrationPage() {
     }
   };
 
+  const removeAccount = async (account: UserAccount) => {
+    const reason = window.prompt(`Why are you removing ${account.username}'s account?`);
+    if (!reason) return;
+    if (!window.confirm(`Remove ${account.username} from the account directory? They will be signed out and unable to log in. Employee/customer records and audit history will remain.`)) return;
+    setError(null);
+    setMessage(null);
+    try {
+      const response = await fetch(`/api/admin/users/${account.id}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Failed to remove account.');
+      setMessage(data.message || 'Account removed.');
+      await loadData();
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : 'Failed to remove account.');
+    }
+  };
+
   const employeeOptions = editing?.employeeId
     ? [{ id: editing.employeeId, employeeCode: editing.employeeCode || '', name: editing.employeeName || editing.fullName }, ...availableEmployees]
     : availableEmployees;
@@ -212,7 +234,7 @@ export default function UserAdministrationPage() {
 
         <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
           <p className="font-bold">Administrator safety policy</p>
-          <p className="mt-1 text-xs">Users cannot choose their own role. The final active owner administrator cannot be demoted or deactivated. Security changes revoke active sessions and every operation is audited.</p>
+          <p className="mt-1 text-xs">Users cannot choose their own role. The final active owner administrator cannot be demoted, deactivated or removed. Removing an account revokes its sessions and hides it from this directory while preserving linked business records and audit history.</p>
         </div>
 
         {error && <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">{error}</div>}
@@ -238,7 +260,7 @@ export default function UserAdministrationPage() {
                       <td className="px-4 py-4"><span className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-bold text-zinc-700">{roleLabel(account.role)}</span></td>
                       <td className="px-4 py-4 text-xs"><div className="flex items-center gap-1.5 font-semibold text-zinc-700"><Link2 className="h-3.5 w-3.5" />{account.employeeName ? `${account.employeeCode} — ${account.employeeName}` : account.customerName || 'Not linked'}</div></td>
                       <td className="px-4 py-4 text-xs"><p className={account.isActive ? 'font-bold text-emerald-700' : 'font-bold text-red-700'}>{account.isActive ? 'Active' : 'Inactive'}</p><p className="mt-1 text-zinc-500">{account.activeSessionCount} active session(s)</p>{account.mustChangePassword && <p className="mt-1 font-semibold text-amber-700">Password change required</p>}</td>
-                      <td className="px-4 py-4"><div className="flex justify-end gap-1"><button onClick={() => openEdit(account)} title="Edit account" className="rounded-lg border p-2 hover:bg-zinc-100"><Pencil className="h-4 w-4" /></button>{account.id !== currentUserId && <><button onClick={() => void runAccountAction(account, 'reset-password')} title="Reset password" className="rounded-lg border p-2 hover:bg-amber-50"><KeyRound className="h-4 w-4" /></button><button onClick={() => void runAccountAction(account, 'revoke-sessions')} title="Revoke sessions" className="rounded-lg border p-2 hover:bg-red-50"><Ban className="h-4 w-4" /></button></>}</div></td>
+                      <td className="px-4 py-4"><div className="flex justify-end gap-1"><button onClick={() => openEdit(account)} title="Edit account" className="rounded-lg border p-2 hover:bg-zinc-100"><Pencil className="h-4 w-4" /></button>{account.id !== currentUserId && <><button onClick={() => void runAccountAction(account, 'reset-password')} title="Reset password" className="rounded-lg border p-2 hover:bg-amber-50"><KeyRound className="h-4 w-4" /></button><button onClick={() => void runAccountAction(account, 'revoke-sessions')} title="Revoke sessions (sign out only)" className="rounded-lg border p-2 hover:bg-red-50"><Ban className="h-4 w-4" /></button><button onClick={() => void removeAccount(account)} title="Remove account" className="rounded-lg border p-2 text-red-700 hover:bg-red-50"><Trash2 className="h-4 w-4" /></button></>}</div></td>
                     </tr>
                   ))}
                 </tbody>

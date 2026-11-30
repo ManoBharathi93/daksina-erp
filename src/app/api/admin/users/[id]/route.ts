@@ -72,7 +72,7 @@ export async function PATCH(
       await tx.execute(sql`SELECT pg_advisory_xact_lock(1948301)`);
 
       const [existing] = await tx.select().from(users).where(eq(users.id, id)).limit(1);
-      if (!existing) throw new UserUpdateError('User account not found.', 404);
+      if (!existing || existing.archivedAt) throw new UserUpdateError('User account not found.', 404);
 
       if (id === session.userId && (role !== 'owner_admin' || !isActive)) {
         throw new UserUpdateError('You cannot demote or deactivate your own signed-in administrator account.', 409);
@@ -81,7 +81,7 @@ export async function PATCH(
       const [adminCountRow] = await tx
         .select({ count: sql<number>`count(*)::int` })
         .from(users)
-        .where(and(eq(users.role, 'owner_admin'), eq(users.isActive, true)));
+        .where(and(eq(users.role, 'owner_admin'), eq(users.isActive, true), isNull(users.archivedAt)));
       if (wouldRemoveFinalActiveAdmin({
         currentRole: existing.role as UserRole,
         currentIsActive: existing.isActive,
@@ -201,5 +201,73 @@ export async function PATCH(
     }
     console.error('[User Administration Update Error]', error);
     return NextResponse.json({ error: 'Failed to update account.' }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const session = await AuthService.getSession();
+  if (!session) return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+  if (!AuthService.hasPermission(session.role, 'manage_users')) {
+    return NextResponse.json({ error: 'Forbidden: Administrator access required.' }, { status: 403 });
+  }
+
+  try {
+    const { id } = await params;
+    const body = await req.json();
+    const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+    if (reason.length < 5 || reason.length > 500) {
+      throw new UserUpdateError('Provide an audit reason between 5 and 500 characters.');
+    }
+    if (id === session.userId) {
+      throw new UserUpdateError('You cannot remove your own signed-in administrator account.', 409);
+    }
+
+    const archived = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(1948301)`);
+      const [target] = await tx.select({ id: users.id, username: users.username, role: users.role, isActive: users.isActive, archivedAt: users.archivedAt })
+        .from(users).where(eq(users.id, id)).limit(1);
+      if (!target || target.archivedAt) throw new UserUpdateError('User account not found.', 404);
+
+      if (target.role === 'owner_admin' && target.isActive) {
+        const [countRow] = await tx.select({ count: sql<number>`count(*)::int` }).from(users)
+          .where(and(eq(users.role, 'owner_admin'), eq(users.isActive, true), isNull(users.archivedAt)));
+        if ((countRow?.count || 0) <= 1) {
+          throw new UserUpdateError('The final active owner administrator cannot be removed.', 409);
+        }
+      }
+
+      await tx.delete(sessions).where(eq(sessions.userId, id));
+      await tx.update(employees).set({ userId: null, updatedAt: new Date() }).where(eq(employees.userId, id));
+      await tx.update(customers).set({ portalUserId: null, updatedAt: new Date() }).where(eq(customers.portalUserId, id));
+      await tx.update(users).set({
+        isActive: false,
+        archivedAt: new Date(),
+        username: `archived-${id}`,
+        email: null,
+        employeeCode: null,
+        phone: null,
+        updatedAt: new Date(),
+      }).where(eq(users.id, id));
+      return target;
+    });
+
+    await AuditService.log({
+      actorId: session.userId,
+      actorName: session.fullName,
+      action: 'USER_ACCOUNT_ARCHIVED',
+      entityType: 'users',
+      entityId: id,
+      oldValues: { username: archived.username, role: archived.role, isActive: archived.isActive },
+      newValues: { archived: true, sessionsRevoked: true, profilesUnlinked: true },
+      reason,
+    });
+    return NextResponse.json({ success: true, message: `Account ${archived.username} removed from the directory. Sessions were revoked; linked records and audit history were retained.` });
+  } catch (error) {
+    if (error instanceof UserUpdateError) return NextResponse.json({ error: error.message }, { status: error.status });
+    console.error('[User Administration Archive Error]', error);
+    return NextResponse.json({ error: 'Failed to remove account.' }, { status: 500 });
   }
 }
