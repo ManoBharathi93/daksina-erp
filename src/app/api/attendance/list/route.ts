@@ -14,6 +14,8 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const dateParam = searchParams.get('date');
     const reviewStatusParam = searchParams.get('status');
+    const requestedPage = Number(searchParams.get('page') || 0);
+    const page = Number.isSafeInteger(requestedPage) && requestedPage >= 0 ? Math.min(requestedPage, 10000) : 0;
 
     let query = db
       .select({
@@ -51,9 +53,9 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const records = await query.orderBy(desc(attendanceRecords.createdAt)).limit(100);
+    const rows = await query.orderBy(desc(attendanceRecords.createdAt), desc(attendanceRecords.id)).limit(101).offset(page * 100);
 
-    return NextResponse.json({ records });
+    return NextResponse.json({ records: rows.slice(0, 100), hasMore: rows.length > 100 });
   } catch (error: any) {
     console.error('[Attendance List Error]', error);
     return NextResponse.json({ error: 'Failed to retrieve attendance list.' }, { status: 500 });

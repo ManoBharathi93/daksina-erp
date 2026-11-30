@@ -11,11 +11,19 @@ import {
   ShieldCheck,
   Search,
   Filter,
+  Eye,
+  X,
 } from 'lucide-react';
 
 export default function AttendanceReviewPage() {
   const [records, setRecords] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [photoRecord, setPhotoRecord] = useState<{ id: string; employeeName: string; date: string; checkType: string } | null>(null);
+  const [photoError, setPhotoError] = useState(false);
   const [activeTab, setActiveTab] = useState<'flagged' | 'all'>('flagged');
   const [actionModal, setActionModal] = useState<{
     record: any;
@@ -25,25 +33,44 @@ export default function AttendanceReviewPage() {
   const [processing, setProcessing] = useState(false);
   const [message, setMessage] = useState<{ type: string; text: string } | null>(null);
 
-  const fetchRecords = async () => {
-    setLoading(true);
+  const fetchRecords = async (nextPage = 0) => {
+    if (nextPage === 0) setLoading(true);
+    else setLoadingMore(true);
     try {
-      const url = activeTab === 'flagged' ? '/api/attendance/list?status=flagged' : '/api/attendance/list';
+      const url = `/api/attendance/list?page=${nextPage}${activeTab === 'flagged' ? '&status=flagged' : ''}`;
       const res = await fetch(url);
       if (res.ok) {
         const data = await res.json();
-        setRecords(data.records || []);
+        setRecords((current) => nextPage === 0 ? data.records || [] : [...current, ...(data.records || [])]);
+        setPage(nextPage);
+        setHasMore(Boolean(data.hasMore));
       }
     } catch {
       // Ignore
     } finally {
       setLoading(false);
+      setLoadingMore(false);
     }
   };
 
   useEffect(() => {
-    fetchRecords();
+    void fetchRecords();
   }, [activeTab]);
+
+  useEffect(() => {
+    fetch('/api/auth/me').then((res) => res.ok ? res.json() : null)
+      .then((data) => setIsAdmin(data?.user?.role === 'owner_admin'))
+      .catch(() => setIsAdmin(false));
+  }, []);
+
+  useEffect(() => {
+    if (!photoRecord) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPhotoRecord(null);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [photoRecord]);
 
   const handleReviewAction = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,7 +100,7 @@ export default function AttendanceReviewPage() {
         setMessage({ type: 'success', text: `Attendance entry ${actionModal.decision} successfully.` });
         setActionModal(null);
         setReviewReason('');
-        fetchRecords();
+        void fetchRecords();
       }
     } catch {
       setMessage({ type: 'error', text: 'Network connection failed.' });
@@ -145,8 +172,8 @@ export default function AttendanceReviewPage() {
           ) : records.length === 0 ? (
             <div className="p-12 text-center text-sm text-zinc-500">
               <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-500 mb-2" />
-              <p className="font-semibold text-zinc-700">No flagged entries pending review.</p>
-              <p className="text-xs text-zinc-400 mt-1">All attendance submissions are current and verified.</p>
+              <p className="font-semibold text-zinc-700">{activeTab === 'flagged' ? 'No flagged entries pending review.' : 'No attendance entries found.'}</p>
+              <p className="text-xs text-zinc-400 mt-1">{activeTab === 'flagged' ? 'There are no entries waiting for a decision.' : 'New attendance submissions will appear here.'}</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -160,6 +187,7 @@ export default function AttendanceReviewPage() {
                     <th className="px-4 py-3">Time comparison</th>
                     <th className="px-4 py-3">Review Reason</th>
                     <th className="px-4 py-3 text-center">Status</th>
+                    {isAdmin && <th className="px-4 py-3 text-center">Photo</th>}
                     <th className="px-4 py-3 text-center">Decision</th>
                   </tr>
                 </thead>
@@ -221,6 +249,21 @@ export default function AttendanceReviewPage() {
                             {record.reviewStatus}
                           </span>
                         </td>
+                        {isAdmin && (
+                          <td className="px-4 py-4 text-center">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPhotoError(false);
+                                setPhotoRecord({ id: record.id, employeeName: `${employee.firstName} ${employee.lastName}`, date: record.attendanceDate, checkType: record.checkType });
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs font-semibold text-zinc-800 hover:border-[#BC2229] hover:text-[#BC2229]"
+                              aria-label={`View ${employee.firstName} ${employee.lastName}'s ${record.checkType === 'in' ? 'check-in' : 'check-out'} photo from ${record.attendanceDate}`}
+                            >
+                              <Eye className="h-3.5 w-3.5" /> View
+                            </button>
+                          </td>
+                        )}
                         <td className="px-4 py-4 text-center">
                           {record.reviewStatus === 'flagged' ? (
                             <div className="flex items-center justify-center gap-1.5">
@@ -248,7 +291,33 @@ export default function AttendanceReviewPage() {
               </table>
             </div>
           )}
+          {!loading && hasMore && (
+            <div className="border-t border-zinc-200 p-4 text-center">
+              <button type="button" disabled={loadingMore} onClick={() => void fetchRecords(page + 1)} className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-800 hover:bg-zinc-50 disabled:opacity-50">
+                {loadingMore ? 'Loading…' : 'Load older entries'}
+              </button>
+            </div>
+          )}
         </div>
+
+        {photoRecord && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-label={`Attendance photo for ${photoRecord.employeeName}`} onMouseDown={(event) => { if (event.target === event.currentTarget) setPhotoRecord(null); }}>
+            <div className="w-full max-w-3xl rounded-2xl bg-white p-4 shadow-2xl sm:p-5">
+              <div className="mb-3 flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-bold text-zinc-900">{photoRecord.employeeName}</h3>
+                  <p className="text-xs text-zinc-600">{photoRecord.date} · {photoRecord.checkType === 'in' ? 'Check-in' : 'Check-out'} photograph</p>
+                </div>
+                <button type="button" onClick={() => setPhotoRecord(null)} className="rounded-lg p-2 text-zinc-600 hover:bg-zinc-100" aria-label="Close attendance photo"><X className="h-5 w-5" /></button>
+              </div>
+              {photoError ? (
+                <p role="alert" className="rounded-lg bg-amber-50 p-6 text-center text-sm text-amber-900">The stored photograph could not be loaded. Please try again or ask the administrator to check storage.</p>
+              ) : (
+                <img src={`/api/attendance/${photoRecord.id}/photo`} alt={`${photoRecord.employeeName} ${photoRecord.checkType === 'in' ? 'check-in' : 'check-out'} attendance`} onError={() => setPhotoError(true)} className="mx-auto max-h-[75vh] w-auto max-w-full rounded-lg object-contain" />
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Modal for Decision */}
         {actionModal && (
