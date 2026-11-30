@@ -298,7 +298,7 @@ export default function EmployeeDetailPage() {
                       </h2>
                       {employee.canManagePay && <button type="button" onClick={() => setEditingPay(!editingPay)} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-bold text-zinc-800 hover:bg-zinc-50">{editingPay ? 'Cancel' : employee.salaryStructure ? 'Change pay' : 'Set pay'}</button>}
                     </div>
-                    {!employee.salaryStructure && <p className="text-sm text-amber-800">No pay rate is set. This employee will be excluded from payroll until HR or an administrator sets one.</p>}
+                    {!employee.salaryStructure && <p className="text-sm text-amber-800">No pay rate is set. Company payroll cannot be calculated until HR or an administrator sets this employee’s pay.</p>}
                     {employee.salaryStructure && <>
                     <p className="mb-3 text-xs text-zinc-500">Effective from {employee.salaryStructure.effectiveFrom}. Existing approved payslips are unchanged.</p>
 

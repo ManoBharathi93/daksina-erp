@@ -31,6 +31,8 @@ export default function PayrollPeriodsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [employees, setEmployees] = useState<any[]>([]);
+  const [payReadinessKnown, setPayReadinessKnown] = useState(false);
+  const employeesMissingPay = employees.filter((employee) => employee.employmentStatus === 'active' && !employee.salaryStructure?.id);
   const [advances, setAdvances] = useState<any[]>([]);
   const [editingAdvanceId, setEditingAdvanceId] = useState<string | null>(null);
   const [advanceForm, setAdvanceForm] = useState({
@@ -62,6 +64,7 @@ export default function PayrollPeriodsPage() {
       fetch('/api/employees').then((res) => res.ok ? res.json() : null),
       fetch('/api/payroll/advances').then((res) => res.ok ? res.json() : null),
     ]).then(([employeeData, advanceData]) => {
+      setPayReadinessKnown(Boolean(employeeData?.employees));
       setEmployees(employeeData?.employees || advanceData?.employees || []);
       setAdvances(advanceData?.advances || []);
     });
@@ -191,6 +194,13 @@ export default function PayrollPeriodsPage() {
         </div>
 
         <WorkflowSteps steps={['Record attendance & advances', 'Calculate and review pay', 'Approve', 'Record payments']} />
+        {canCreate && payReadinessKnown && employeesMissingPay.length > 0 && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+            <p className="font-bold">Before calculating payroll: {employeesMissingPay.length} active employee{employeesMissingPay.length === 1 ? '' : 's'} need pay details.</p>
+            <p className="mt-1">Open Employees and set each person’s monthly salary or daily wage. An administrator or HR manager can save these rates.</p>
+            <Link href="/employees" className="mt-2 inline-flex font-bold underline underline-offset-2">Open employees →</Link>
+          </div>
+        )}
         {errorMsg && !showCreateModal && <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-700">{errorMsg}</p>}
         <div className="workspace-tabs" aria-label="Payroll views"><button aria-pressed={view === 'periods'} onClick={() => setView('periods')}>Pay periods & payments</button>{canManageAdvances && <button aria-pressed={view === 'advances'} onClick={() => setView('advances')}>Employee advances</button>}</div>
         {/* Employee advance ledger */}

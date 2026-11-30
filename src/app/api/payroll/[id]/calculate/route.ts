@@ -11,7 +11,7 @@ import {
   employeeAdvances,
   advanceRecoveries,
 } from '@/db/schema';
-import { eq, and, gte, lte, ne, asc, sql } from 'drizzle-orm';
+import { eq, and, gte, lte, ne, asc, sql, isNull } from 'drizzle-orm';
 import { AuthService } from '@/services/auth';
 import { AuditService } from '@/services/audit';
 import { PayrollCalculatorService } from '@/services/payroll-calculator';
@@ -53,6 +53,18 @@ export async function POST(
       );
     }
 
+    // Do not silently omit active employees from a company-wide payroll run.
+    const missingPayEmployees = await db.select({ id: employees.id })
+      .from(employees)
+      .leftJoin(salaryStructures, eq(employees.salaryStructureId, salaryStructures.id))
+      .where(and(eq(employees.employmentStatus, 'active'), isNull(salaryStructures.id)));
+    if (missingPayEmployees.length > 0) {
+      return NextResponse.json({
+        error: `${missingPayEmployees.length} active employee${missingPayEmployees.length === 1 ? '' : 's'} need pay details. Open the employee links on this page, set each salary or daily wage, then calculate again.`,
+        missingPayCount: missingPayEmployees.length,
+      }, { status: 409 });
+    }
+
     // Retrieve active employees
     const activeEmployees = await db
       .select({
@@ -65,7 +77,7 @@ export async function POST(
 
     if (activeEmployees.length === 0) {
       return NextResponse.json(
-        { error: 'No active employees with assigned salary structures found to calculate.' },
+        { error: 'There are no active employees to calculate. Add or activate an employee before running payroll.' },
         { status: 400 }
       );
     }

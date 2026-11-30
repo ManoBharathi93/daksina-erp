@@ -26,6 +26,7 @@ export default function PayrollDetailPage() {
   const [period, setPeriod] = useState<any | null>(null);
   const [payslips, setPayslips] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
+  const [missingPayEmployees, setMissingPayEmployees] = useState<Array<{ id: string; employeeCode: string; firstName: string; lastName: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [calculating, setCalculating] = useState(false);
   const [transitioning, setTransitioning] = useState(false);
@@ -51,6 +52,7 @@ export default function PayrollDetailPage() {
         setPeriod(data.period);
         setPayslips(data.payslips || []);
         setPayments(data.payments || []);
+        setMissingPayEmployees(data.missingPayEmployees || []);
       }
     } catch {
       // Ignore
@@ -205,7 +207,7 @@ export default function PayrollDetailPage() {
                   {period.status === 'draft' && (
                     <button
                       onClick={handleCalculate}
-                      disabled={calculating}
+                      disabled={calculating || missingPayEmployees.length > 0}
                       className="inline-flex items-center gap-2 rounded-xl bg-[#BC2229] px-4 py-2.5 text-xs font-bold text-white shadow hover:bg-[#A71D23] transition disabled:opacity-50"
                     >
                       <Calculator className="h-4 w-4" />
@@ -217,7 +219,7 @@ export default function PayrollDetailPage() {
                     <>
                       <button
                         onClick={handleCalculate}
-                        disabled={calculating}
+                        disabled={calculating || missingPayEmployees.length > 0}
                         className="rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-bold text-zinc-700 hover:bg-zinc-50"
                       >
                         {calculating ? 'Recalculating...' : 'Recalculate'}
@@ -313,6 +315,15 @@ export default function PayrollDetailPage() {
                   <span>{message.text}</span>
                 </div>
               )}
+              {missingPayEmployees.length > 0 && ['draft', 'calculated'].includes(period.status) && (
+                <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+                  <p className="font-bold">Pay details needed for {missingPayEmployees.length} active employee{missingPayEmployees.length === 1 ? '' : 's'}</p>
+                  <p className="mt-1 text-xs">Open each profile, choose Set pay, enter a monthly salary or daily wage, and return here to calculate. Payroll will include all active employees once these rates are saved.</p>
+                  <div className="mt-3 flex max-h-36 flex-wrap gap-2 overflow-y-auto">
+                    {missingPayEmployees.map((employee) => <Link key={employee.id} href={`/employees/${employee.id}`} className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-950 hover:border-amber-600 hover:underline">{employee.employeeCode} · {employee.firstName} {employee.lastName} →</Link>)}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Financial Summary Cards */}
@@ -354,7 +365,7 @@ export default function PayrollDetailPage() {
 
               {payslips.length === 0 ? (
                 <div className="p-12 text-center text-sm text-zinc-500">
-                  No payslips calculated yet. Click "Run Payroll Calculation" to process active employees.
+                  {missingPayEmployees.length ? 'Set the missing employee pay details above before calculating.' : 'No payslips calculated yet. Click "Run Payroll Calculation" to process active employees.'}
                 </div>
               ) : (
                 <div className="overflow-x-auto">
@@ -365,7 +376,7 @@ export default function PayrollDetailPage() {
                         <th className="px-4 py-3 text-center">Days (Payable/Cal)</th>
                         <th className="px-4 py-3 text-right">Basic Earned</th>
                         <th className="px-4 py-3 text-right">Gross Earnings</th>
-                        <th className="px-4 py-3 text-right">PF (12%)</th>
+                        <th className="px-4 py-3 text-right">PF employee</th>
                         <th className="px-4 py-3 text-right">Advance Recovery</th>
                         <th className="px-4 py-3 text-right">Total Deductions</th>
                         <th className="px-4 py-3 text-right">Net Payable</th>

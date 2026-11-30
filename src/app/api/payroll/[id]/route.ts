@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
 import { payrollPeriods, payslips, employees, salaryStructures, salaryPayments } from '@/db/schema';
-import { eq, desc, inArray } from 'drizzle-orm';
+import { eq, desc, inArray, and, isNull } from 'drizzle-orm';
 import { AuthService } from '@/services/auth';
 
 export async function GET(
@@ -84,10 +84,23 @@ export async function GET(
       .where(inArray(salaryPayments.payslipId, visiblePayslipIds))
       .orderBy(desc(salaryPayments.paymentDate), desc(salaryPayments.createdAt));
 
+    const missingPayEmployees = AuthService.hasPermission(session.role, 'calculate_payroll')
+      ? await db.select({
+          id: employees.id,
+          employeeCode: employees.employeeCode,
+          firstName: employees.firstName,
+          lastName: employees.lastName,
+        }).from(employees)
+          .leftJoin(salaryStructures, eq(employees.salaryStructureId, salaryStructures.id))
+          .where(and(eq(employees.employmentStatus, 'active'), isNull(salaryStructures.id)))
+          .orderBy(employees.employeeCode)
+      : [];
+
     return NextResponse.json({
       period,
       payslips: periodPayslips,
       payments,
+      missingPayEmployees,
     });
   } catch (error: any) {
     console.error('[Payroll Detail Error]', error);
