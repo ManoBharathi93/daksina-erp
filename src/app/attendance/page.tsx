@@ -413,6 +413,9 @@ export default function AttendancePage() {
               <p>
                 The server records the official time. Entries marked by a supervisor, HR manager or administrator for another employee are approved immediately. Flagged self-service entries go to Attendance review.
               </p>
+              <p>
+                Browser camera photos usually have no embedded EXIF time. This is why the review page may say the photo time is unavailable even when the attendance is approved.
+              </p>
               <p className="text-[11px] text-zinc-500 italic">
                 Photos are accessible only to authorised users. Camera capture does not perform facial recognition.
               </p>

@@ -155,9 +155,9 @@ export default function AttendanceReviewPage() {
                   <tr>
                     <th className="px-6 py-3">Employee</th>
                     <th className="px-4 py-3">Type / Date</th>
-                    <th className="px-4 py-3">Server UTC Time</th>
-                    <th className="px-4 py-3">EXIF Capture Time</th>
-                    <th className="px-4 py-3">Discrepancy</th>
+                    <th className="px-4 py-3">Server time (shown locally)</th>
+                    <th className="px-4 py-3">Photo EXIF time</th>
+                    <th className="px-4 py-3">Time comparison</th>
                     <th className="px-4 py-3">Review Reason</th>
                     <th className="px-4 py-3 text-center">Status</th>
                     <th className="px-4 py-3 text-center">Decision</th>
@@ -165,7 +165,7 @@ export default function AttendanceReviewPage() {
                 </thead>
                 <tbody className="divide-y divide-zinc-200">
                   {records.map(({ record, employee }: any) => {
-                    const diffMins = record.timestampDifferenceSeconds
+                    const diffMins = record.timestampDifferenceSeconds !== null && record.timestampDifferenceSeconds !== undefined
                       ? Math.round(record.timestampDifferenceSeconds / 60)
                       : null;
 
@@ -188,7 +188,7 @@ export default function AttendanceReviewPage() {
                         <td className="px-4 py-4 font-mono text-xs text-zinc-700">
                           {record.exifCaptureTime
                             ? new Date(record.exifCaptureTime).toLocaleTimeString()
-                            : 'No EXIF metadata'}
+                            : 'Not embedded'}
                         </td>
                         <td className="px-4 py-4">
                           {diffMins !== null ? (
@@ -200,11 +200,13 @@ export default function AttendanceReviewPage() {
                               {diffMins} min diff
                             </span>
                           ) : (
-                            <span className="text-xs text-amber-700 font-medium">Metadata Missing</span>
+                            <span className="text-xs text-zinc-600">Not available</span>
                           )}
                         </td>
                         <td className="px-4 py-4 text-xs text-zinc-600 max-w-xs">
-                          {record.flagReason || (record.isCorrected ? `Corrected: ${record.correctionReason}` : 'Verified automatically')}
+                          {record.metadataStatus === 'missing' && ['approved', 'auto_approved'].includes(record.reviewStatus)
+                            ? 'Photo has no embedded time, as is common with browser cameras. Server time is the official attendance time.'
+                            : record.flagReason || (record.isCorrected ? `Corrected: ${record.correctionReason}` : 'No review issue recorded')}
                         </td>
                         <td className="px-4 py-4 text-center">
                           <span
