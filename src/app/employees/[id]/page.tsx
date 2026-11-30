@@ -28,6 +28,10 @@ export default function EmployeeDetailPage() {
   const [employee, setEmployee] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploadModal, setUploadModal] = useState(false);
+  const [replaceDocumentId, setReplaceDocumentId] = useState<string | null>(null);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileForm, setProfileForm] = useState<Record<string, string>>({});
   const [uploadCategory, setUploadCategory] = useState('identity_aadhaar');
   const [documentName, setDocumentName] = useState('');
   const [expiryDate, setExpiryDate] = useState('');
@@ -49,6 +53,7 @@ export default function EmployeeDetailPage() {
       if (res.ok) {
         const data = await res.json();
         setEmployee(data.employee);
+        setProfileForm(Object.fromEntries(['firstName', 'lastName', 'phone', 'email', 'emergencyContact', 'designation', 'department', 'assignedSite'].map((field) => [field, data.employee[field] ?? ''])));
         setPayBasis(data.employee.salaryStructure?.payBasis === 'daily' ? 'daily' : data.employee.employmentType === 'daily_wage' && !data.employee.salaryStructure ? 'daily' : 'monthly');
         setBasicPay(data.employee.salaryStructure?.basicPay ?? '');
         setOvertimeRatePerHour(data.employee.salaryStructure?.overtimeRatePerHour ?? '0');
@@ -79,6 +84,7 @@ export default function EmployeeDetailPage() {
     formData.append('employeeId', employeeId);
     formData.append('category', uploadCategory);
     formData.append('documentName', documentName);
+    if (replaceDocumentId) formData.append('replaceDocumentId', replaceDocumentId);
     if (expiryDate) formData.append('expiryDate', expiryDate);
 
     try {
@@ -93,6 +99,7 @@ export default function EmployeeDetailPage() {
       } else {
         setMessage({ type: 'success', text: 'Document securely vaulted with SHA-256 integrity hash!' });
         setUploadModal(false);
+        setReplaceDocumentId(null);
         setDocumentName('');
         setExpiryDate('');
         setUploadFile(null);
@@ -102,6 +109,25 @@ export default function EmployeeDetailPage() {
       setMessage({ type: 'error', text: 'Network connection failed during upload.' });
     } finally {
       setUploading(false);
+    }
+  };
+
+  const saveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setProfileSaving(true);
+    try {
+      const res = await fetch(`/api/employees/${employeeId}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(profileForm),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Unable to save profile.');
+      setEditingProfile(false);
+      setMessage({ type: 'success', text: 'Employee profile updated.' });
+      await fetchProfile();
+    } catch (error) {
+      setMessage({ type: 'error', text: error instanceof Error ? error.message : 'Unable to save profile.' });
+    } finally {
+      setProfileSaving(false);
     }
   };
 
@@ -168,13 +194,16 @@ export default function EmployeeDetailPage() {
                   </p>
                 </div>
 
+                <div className="flex flex-wrap gap-2">
+                {employee.canEditProfile && <button type="button" onClick={() => setEditingProfile(!editingProfile)} className="rounded-xl border border-zinc-300 px-4 py-2.5 text-sm font-bold text-zinc-800 hover:bg-zinc-50">{editingProfile ? 'Cancel edit' : 'Edit profile'}</button>}
                 {employee.canManageDocuments && <button
-                  onClick={() => setUploadModal(true)}
+                  onClick={() => { setReplaceDocumentId(null); setDocumentName(''); setUploadModal(true); }}
                   className="inline-flex items-center gap-2 rounded-xl bg-[#BC2229] px-4 py-2.5 text-sm font-bold text-white shadow-md hover:bg-[#A71D23] transition"
                 >
                   <UploadCloud className="h-4 w-4" />
                   <span>Vault Document</span>
                 </button>}
+                </div>
               </div>
 
               {message && (
@@ -189,6 +218,13 @@ export default function EmployeeDetailPage() {
                   <span>{message.text}</span>
                 </div>
               )}
+              {editingProfile && employee.canEditProfile && <form onSubmit={saveProfile} className="mt-5 grid gap-3 border-t border-zinc-200 pt-5 sm:grid-cols-2 lg:grid-cols-4">
+                {([['firstName', 'First name'], ['lastName', 'Last name'], ['phone', 'Phone'], ['email', 'Email'], ['emergencyContact', 'Emergency contact'], ['designation', 'Designation'], ['department', 'Department'], ['assignedSite', 'Assigned site']] as const).map(([field, label]) => <label key={field} className="text-xs font-bold text-zinc-700">{label}
+                  <input type={field === 'email' ? 'email' : 'text'} disabled={field === 'assignedSite' && !employee.canEditAssignment} required={['firstName', 'lastName', 'phone', 'designation', 'department', 'assignedSite'].includes(field)} value={profileForm[field] ?? ''} onChange={(e) => setProfileForm({ ...profileForm, [field]: e.target.value })} className="mt-1 w-full rounded-lg border border-zinc-300 p-2 text-sm font-normal disabled:bg-zinc-100" />
+                </label>)}
+                <div className="flex items-end"><button disabled={profileSaving} className="rounded-lg bg-[#BC2229] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{profileSaving ? 'Saving…' : 'Save profile'}</button></div>
+                <p className="self-end text-xs text-zinc-500 sm:col-span-2 lg:col-span-3">Pay and bank details are managed separately. Profile changes are recorded in Audit history.</p>
+              </form>}
             </div>
 
             {/* Profile Grid */}
@@ -338,6 +374,7 @@ export default function EmployeeDetailPage() {
                               {doc.category.replace('_', ' ')}
                             </span>
                           </div>
+                          <span className="text-[10px] text-zinc-500">Version {doc.version}{employee.documents.some((item: any) => item.previousVersionId === doc.id) ? ' · Earlier version' : ' · Current version'}</span>
 
                           <div className="mt-1 text-[11px] text-zinc-500 space-y-0.5">
                             <p>File: {doc.fileName} ({(doc.fileSize / 1024).toFixed(1)} KB)</p>
@@ -348,6 +385,8 @@ export default function EmployeeDetailPage() {
                             <span className="font-mono text-[9px] text-zinc-400 truncate max-w-[140px]">
                               SHA: {doc.id.substring(0, 12)}...
                             </span>
+                            <div className="flex items-center gap-3">
+                            {employee.canManageDocuments && !employee.documents.some((item: any) => item.previousVersionId === doc.id) && <button type="button" onClick={() => { setReplaceDocumentId(doc.id); setUploadCategory(doc.category); setDocumentName(doc.documentName); setUploadModal(true); }} className="font-bold text-zinc-700 hover:underline">Replace</button>}
                             <a
                               href={`/api/documents/${doc.id}/download`}
                               target="_blank"
@@ -357,6 +396,7 @@ export default function EmployeeDetailPage() {
                               <Download className="h-3 w-3" />
                               <span>Download</span>
                             </a>
+                            </div>
                           </div>
                         </div>
                       ))}
@@ -377,9 +417,9 @@ export default function EmployeeDetailPage() {
         {uploadModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
             <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-              <h3 className="text-lg font-bold text-[#424143]">Vault Employee Document</h3>
+              <h3 className="text-lg font-bold text-[#424143]">{replaceDocumentId ? 'Replace employee document' : 'Vault employee document'}</h3>
               <p className="mt-1 text-xs text-zinc-500">
-                Encrypted storage with SHA-256 integrity hash and access permissions.
+                {replaceDocumentId ? 'Upload the new file. The earlier version is retained and remains downloadable.' : 'Encrypted storage with SHA-256 integrity hash and access permissions.'}
               </p>
 
               <form onSubmit={handleUploadDocument} className="mt-4 space-y-4 text-xs">
@@ -447,7 +487,7 @@ export default function EmployeeDetailPage() {
                 <div className="flex justify-end gap-2 pt-4 border-t border-zinc-200">
                   <button
                     type="button"
-                    onClick={() => setUploadModal(false)}
+                    onClick={() => { setUploadModal(false); setReplaceDocumentId(null); }}
                     className="rounded border border-zinc-300 px-4 py-2 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
                   >
                     Cancel

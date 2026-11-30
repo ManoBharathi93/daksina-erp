@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
-import { employeeDocuments } from '@/db/schema';
+import { employeeDocuments, employees } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { AuthService } from '@/services/auth';
 import { getStorageProvider } from '@/services/storage';
+import { canManageEmployeeFile } from '@/services/employee-file-access';
 
 export async function GET(
   req: NextRequest,
@@ -28,8 +29,9 @@ export async function GET(
     }
 
     const isOwnerEmployee = session.employeeId === doc.employeeId;
-    const isPrivileged = session.role === 'owner_admin' || session.role === 'hr_manager';
-    if (!isPrivileged && !isOwnerEmployee) {
+    const [employee] = await db.select().from(employees).where(eq(employees.id, doc.employeeId)).limit(1);
+    const canManageFile = employee ? await canManageEmployeeFile(session, employee) : false;
+    if (!canManageFile && !isOwnerEmployee) {
       return NextResponse.json(
         { error: 'Forbidden: Employee documents are restricted to HR, administrators, and the employee.' },
         { status: 403 }

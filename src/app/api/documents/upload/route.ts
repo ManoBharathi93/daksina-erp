@@ -8,6 +8,7 @@ import { AuthService } from '@/services/auth';
 import { getStorageProvider, validateUploadedFile } from '@/services/storage';
 import { AuditService } from '@/services/audit';
 import { RetentionService } from '@/services/retention';
+import { canManageEmployeeFile } from '@/services/employee-file-access';
 
 export async function POST(req: NextRequest) {
   try {
@@ -24,6 +25,7 @@ export async function POST(req: NextRequest) {
     const documentDate = (formData.get('documentDate') as string) || new Date().toISOString().split('T')[0];
     const expiryDate = formData.get('expiryDate') as string | null;
     const notes = formData.get('notes') as string | null;
+    const replaceDocumentId = formData.get('replaceDocumentId') as string | null;
 
     if (!file || !employeeId || !documentName) {
       return NextResponse.json(
@@ -32,14 +34,22 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const canUpload = session.role === 'owner_admin' || session.role === 'hr_manager' || session.employeeId === employeeId;
-    if (!canUpload) {
-      return NextResponse.json({ error: 'Forbidden: Document upload is restricted to HR, administrators, or the employee.' }, { status: 403 });
-    }
-
     const [emp] = await db.select().from(employees).where(eq(employees.id, employeeId)).limit(1);
     if (!emp) {
       return NextResponse.json({ error: 'Employee not found.' }, { status: 404 });
+    }
+    if (!(await canManageEmployeeFile(session, emp)) && session.employeeId !== employeeId) {
+      return NextResponse.json({ error: 'You cannot upload this employee document.' }, { status: 403 });
+    }
+
+    let previousDocument: typeof employeeDocuments.$inferSelect | null = null;
+    if (replaceDocumentId) {
+      [previousDocument] = await db.select().from(employeeDocuments).where(eq(employeeDocuments.id, replaceDocumentId)).limit(1);
+      if (!previousDocument || previousDocument.employeeId !== employeeId) {
+        return NextResponse.json({ error: 'The document to replace was not found for this employee.' }, { status: 404 });
+      }
+      const [newer] = await db.select({ id: employeeDocuments.id }).from(employeeDocuments).where(eq(employeeDocuments.previousVersionId, replaceDocumentId)).limit(1);
+      if (newer) return NextResponse.json({ error: 'This document has already been replaced. Refresh and select the latest version.' }, { status: 409 });
     }
 
     // Read file buffer and validate magic bytes
@@ -60,12 +70,14 @@ export async function POST(req: NextRequest) {
 
     const retentionDate = RetentionService.calculateRetentionDate(5);
 
-    const [doc] = await db
-      .insert(employeeDocuments)
-      .values({
+    let doc: typeof employeeDocuments.$inferSelect;
+    try {
+      [doc] = await db
+        .insert(employeeDocuments)
+        .values({
         employeeId,
-        category,
-        documentName,
+        category: previousDocument?.category ?? category,
+        documentName: previousDocument?.documentName ?? documentName,
         storageKey: randomKey,
         fileName: file.name,
         fileSize: savedMetadata.sizeBytes,
@@ -75,22 +87,28 @@ export async function POST(req: NextRequest) {
         documentDate,
         expiryDate: expiryDate || null,
         notes: notes || null,
+        version: previousDocument ? previousDocument.version + 1 : 1,
+        previousVersionId: previousDocument?.id ?? null,
         retentionUntil: retentionDate,
-      })
-      .returning();
+        })
+        .returning();
+    } catch (error) {
+      await storage.deleteFile(randomKey).catch((cleanupError) => console.error('[Document Cleanup Error]', cleanupError));
+      throw error;
+    }
 
     await AuditService.log({
       actorId: session.userId,
       actorName: session.fullName,
-      action: 'DOCUMENT_UPLOADED',
+      action: previousDocument ? 'DOCUMENT_REPLACED' : 'DOCUMENT_UPLOADED',
       entityType: 'employee_documents',
       entityId: doc.id,
-      reason: `Uploaded document "${documentName}" (${category}) for employee ${emp.employeeCode}`,
+      reason: previousDocument ? `Replaced version ${previousDocument.version} of ${previousDocument.documentName} for employee ${emp.employeeCode}` : `Uploaded document "${documentName}" (${category}) for employee ${emp.employeeCode}`,
     });
 
     return NextResponse.json({
       success: true,
-      message: 'Document uploaded successfully.',
+      message: previousDocument ? 'New document version uploaded. The earlier version remains in history.' : 'Document uploaded successfully.',
       document: {
         id: doc.id,
         documentName: doc.documentName,
