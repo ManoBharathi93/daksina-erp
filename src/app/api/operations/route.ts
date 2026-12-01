@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
     if (kind === 'movement') {
       if (!['owner_admin', 'project_manager'].includes(session.role)) return NextResponse.json({ error: 'Workshop stock is managed by administrators and project managers.' }, { status: 403 });
       const movement = requiredText(value('movement'), 'Movement');
-      if (!['inward', 'consumption', 'production', 'dispatch'].includes(movement)) throw new Error('Choose a valid movement.');
+      if (!['inward', 'outward', 'consumption', 'production', 'dispatch'].includes(movement)) throw new Error('Choose a valid movement.');
       const material = requiredText(value('material'), 'Material');
       const unit = requiredText(value('unit'), 'Unit', 30);
       const quantity = positiveDecimal(value('quantity'), 'Quantity');
@@ -65,10 +65,11 @@ export async function POST(req: NextRequest) {
       const invoiceNumber = movement === 'inward' ? requiredText(value('invoiceNumber'), 'Invoice number') : optional('invoiceNumber');
       const amount = movement === 'inward' ? positiveDecimal(value('amount'), 'Amount') : optional('amount') ? positiveDecimal(value('amount'), 'Amount', true) : null;
       const projectId = optional('projectId');
+      if (movement === 'outward' && !projectId) throw new Error('Choose a project / site for material outward.');
       if (projectId && !(await db.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).limit(1)).length) throw new Error('Choose an existing project.');
       const row = await db.transaction(async tx => {
         await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${material.toLowerCase() + '|' + unit.toLowerCase() + '|' + (movement === 'dispatch' || movement === 'production' ? 'finished' : 'raw')}))`);
-        if (movement === 'consumption' || movement === 'dispatch') {
+        if (movement === 'consumption' || movement === 'outward' || movement === 'dispatch') {
           const history = await tx.select({ kind: workshopMovements.kind, material: workshopMovements.material, unit: workshopMovements.unit, quantity: workshopMovements.quantity }).from(workshopMovements);
           if (balanceFor(history, material, unit, movement === 'dispatch').lessThan(quantity)) throw new Error('Insufficient workshop stock for this movement.');
         }

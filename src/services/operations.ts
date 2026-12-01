@@ -31,5 +31,5 @@ export function monthStart(input: unknown): string {
 }
 export function balanceFor(rows: { kind: string; material: string; unit: string; quantity: string }[], material: string, unit: string, finished: boolean): Decimal {
   return rows.filter(row => row.material.toLowerCase() === material.toLowerCase() && row.unit.toLowerCase() === unit.toLowerCase())
-    .reduce((sum, row) => sum.plus(new Decimal(row.quantity).times((finished ? row.kind === 'production' : row.kind === 'inward') ? 1 : (finished ? row.kind === 'dispatch' : row.kind === 'consumption') ? -1 : 0)), new Decimal(0));
+    .reduce((sum, row) => sum.plus(new Decimal(row.quantity).times((finished ? row.kind === 'production' : row.kind === 'inward') ? 1 : (finished ? row.kind === 'dispatch' : row.kind === 'consumption' || row.kind === 'outward') ? -1 : 0)), new Decimal(0));
 }

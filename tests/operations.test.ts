@@ -6,10 +6,11 @@ describe('workshop and project input rules', () => {
     const rows = [
       { kind: 'inward', material: 'MS Plate', unit: 'KG', quantity: '100' },
       { kind: 'consumption', material: 'MS Plate', unit: 'KG', quantity: '25' },
+      { kind: 'outward', material: 'MS Plate', unit: 'KG', quantity: '10' },
       { kind: 'production', material: 'MS Plate', unit: 'KG', quantity: '20' },
       { kind: 'dispatch', material: 'MS Plate', unit: 'KG', quantity: '5' },
     ];
-    expect(balanceFor(rows, 'ms plate', 'kg', false).toString()).toBe('75');
+    expect(balanceFor(rows, 'ms plate', 'kg', false).toString()).toBe('65');
     expect(balanceFor(rows, 'MS Plate', 'KG', true).toString()).toBe('15');
     expect(balanceFor(rows, 'MS Plate', 'piece', false).toString()).toBe('0');
   });

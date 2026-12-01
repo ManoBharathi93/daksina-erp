@@ -657,7 +657,7 @@ export const workshopMovements = pgTable('workshop_movements', {
   createdBy: uuid('created_by').notNull().references(() => users.id),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, table => [index('idx_workshop_movement_material').on(table.material, table.unit),
-  check('workshop_movement_kind_check', sql`${table.kind} IN ('inward','consumption','production','dispatch')`),
+  check('workshop_movement_kind_check', sql`${table.kind} IN ('inward','outward','consumption','production','dispatch')`),
   check('workshop_movement_quantity_check', sql`${table.quantity} > 0`)]);
 
 export const projectConsumables = pgTable('project_consumables', {
