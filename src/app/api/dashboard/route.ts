@@ -27,8 +27,17 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Forbidden: Insufficient privileges.' }, { status: 403 });
     }
 
-    // 1. Fetch all projects
+    const url = new URL(req.url);
+    const scope = session.role === 'owner_admin' ? (url.searchParams.get('scope') || 'all') : 'all';
+    const scopeValue = session.role === 'owner_admin' ? (url.searchParams.get('scopeValue') || '') : '';
+    if (!['all', 'project', 'site'].includes(scope)) return NextResponse.json({ error: 'Invalid dashboard scope.' }, { status: 400 });
+    if (scope !== 'all' && !scopeValue) return NextResponse.json({ error: 'Choose a project or site.' }, { status: 400 });
+    // 1. Fetch projects and apply the same scope to every project-backed figure.
     const allProjects = await db.select().from(projects);
+    if (scope === 'project' && !allProjects.some(p => p.id === scopeValue)) return NextResponse.json({ error: 'Project not found.' }, { status: 404 });
+    if (scope === 'site' && !allProjects.some(p => p.siteLocation === scopeValue)) return NextResponse.json({ error: 'Site not found.' }, { status: 404 });
+    const selectedProjects = allProjects.filter(p => scope === 'all' || (scope === 'project' ? p.id === scopeValue : p.siteLocation === scopeValue));
+    const selectedIds = selectedProjects.map(p => p.id);
 
     const projectResults = [];
     let unapprovedExpenseTotal = new Decimal(0);
@@ -37,7 +46,7 @@ export async function GET(req: Request) {
     let overdueInvoiceCount = 0;
     const now = new Date();
 
-    for (const p of allProjects) {
+    for (const p of selectedProjects) {
       const expenses = await db.select().from(projectExpenses).where(eq(projectExpenses.projectId, p.id));
       const commitments = await db.select().from(projectCommitments).where(eq(projectCommitments.projectId, p.id));
       const labour = await db.select().from(projectLabourAllocations).where(eq(projectLabourAllocations.projectId, p.id));
@@ -127,17 +136,16 @@ export async function GET(req: Request) {
     }
 
     const today = istToday(now);
-    const url = new URL(req.url);
     const defaultRange = presetRange('today', today);
     const from = url.searchParams.get('from') || defaultRange.from;
     const to = url.searchParams.get('to') || defaultRange.to;
     if (!validRange(from, to)) return NextResponse.json({ error: 'Select a valid date range of up to one year.' }, { status: 400 });
     const expenseRows = await db.select({ expense: projectExpenses, project: projects }).from(projectExpenses)
       .innerJoin(projects, eq(projectExpenses.projectId, projects.id))
-      .where(and(gte(projectExpenses.expenseDate, from), lte(projectExpenses.expenseDate, to)));
+      .where(and(gte(projectExpenses.expenseDate, from), lte(projectExpenses.expenseDate, to), inArray(projectExpenses.projectId, selectedIds)));
     const reportRows = await db.select({ report: dailyProgressReports, project: projects }).from(dailyProgressReports)
       .innerJoin(projects, eq(dailyProgressReports.projectId, projects.id))
-      .where(and(gte(dailyProgressReports.reportDate, from), lte(dailyProgressReports.reportDate, to)));
+      .where(and(gte(dailyProgressReports.reportDate, from), lte(dailyProgressReports.reportDate, to), inArray(dailyProgressReports.projectId, selectedIds)));
     const grouped = new Map<string, { projectId: string; projectCode: string; projectName: string; site: string; count: number; total: Decimal }>();
     const siteTotals = new Map<string, { site: string; count: number; total: Decimal }>();
     let approvedExpenses = new Decimal(0);
@@ -156,11 +164,13 @@ export async function GET(req: Request) {
       siteTotals.set(project.siteLocation, currentSite);
     }
     const dailyReports = reportRows.filter(({ report }) => report.status === 'submitted');
+    const employeeScope = scope === 'project' ? sql`AND assigned_project_id = ${scopeValue}` : scope === 'site' ? sql`AND assigned_site = ${scopeValue}` : sql``;
+    const scopedEmployeeIds = sql`SELECT id FROM employees WHERE employment_status IN ('active', 'on_leave') ${employeeScope}`;
     const operationalResult = await db.execute(sql`
       SELECT
-        (SELECT count(*)::int FROM employees WHERE employment_status IN ('active', 'on_leave')) AS employees,
-        (SELECT count(DISTINCT employee_id)::int FROM attendance_records WHERE attendance_date = ${today} AND check_type = 'in' AND review_status IN ('approved', 'auto_approved')) AS checked_in,
-        (SELECT count(DISTINCT employee_id)::int FROM leave_requests WHERE status = 'approved' AND start_date <= ${today} AND end_date >= ${today}) AS on_leave
+        (SELECT count(*)::int FROM employees WHERE employment_status IN ('active', 'on_leave') ${employeeScope}) AS employees,
+        (SELECT count(DISTINCT employee_id)::int FROM attendance_records WHERE employee_id IN (${scopedEmployeeIds}) AND attendance_date = ${today} AND check_type = 'in' AND review_status IN ('approved', 'auto_approved')) AS checked_in,
+        (SELECT count(DISTINCT employee_id)::int FROM leave_requests WHERE employee_id IN (${scopedEmployeeIds}) AND status = 'approved' AND start_date <= ${today} AND end_date >= ${today}) AS on_leave
     `);
     const counts = operationalResult.rows[0];
     const attendanceSites = session.role === 'owner_admin' ? await db.execute(sql`
@@ -178,7 +188,7 @@ export async function GET(req: Request) {
       FROM employees e
       LEFT JOIN checkins c ON c.employee_id = e.id
       LEFT JOIN approved_leaves l ON l.employee_id = e.id
-      WHERE e.employment_status IN ('active', 'on_leave')
+      WHERE e.employment_status IN ('active', 'on_leave') ${scope === 'project' ? sql`AND e.assigned_project_id = ${scopeValue}` : scope === 'site' ? sql`AND e.assigned_site = ${scopeValue}` : sql``}
       GROUP BY 1 ORDER BY 1
     `) : null;
     const pendingLeave = AuthService.hasPermission(session.role, 'approve_leave') ? await db.execute(sql`SELECT count(*)::int AS count FROM leave_requests WHERE status = 'pending'`) : null;
@@ -187,6 +197,8 @@ export async function GET(req: Request) {
 
     return NextResponse.json({
       role: session.role,
+      scope: { type: scope, value: scopeValue },
+      availableProjects: session.role === 'owner_admin' ? allProjects.map(p => ({ id: p.id, name: p.name, site: p.siteLocation, code: p.projectCode })) : [],
       operations: { date: today, employees: Number(counts.employees), checkedIn: Number(counts.checked_in), onLeave: Number(counts.on_leave),
         attendanceSites: attendanceSites ? attendanceSites.rows.map(row => ({ site: String(row.site), expected: Number(row.expected), present: Number(row.present), onLeave: Number(row.on_leave) })) : [],
         pendingLeave: pendingLeave ? Number(pendingLeave.rows[0].count) : null,

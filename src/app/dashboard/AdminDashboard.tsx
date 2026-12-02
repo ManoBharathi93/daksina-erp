@@ -1,0 +1,90 @@
+'use client';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { ArrowDown, ArrowUp, Download, GripVertical, Settings2 } from 'lucide-react';
+import type { Dispatch, SetStateAction } from 'react';
+import type { DashboardPeriod, DashboardSummary, Operations, ProjectFinancial } from './page';
+import { dashboardWidgetIds, defaultDashboardWidgets, parseDashboardWidgets, type DashboardWidget, type DashboardWidgetId } from '@/services/dashboard-layout';
+import type { PeriodPreset } from '@/services/dashboard-period';
+
+const labels: Record<DashboardWidgetId, string> = {
+  activeProjects: 'Active projects', employees: 'Employees', checkedIn: 'Checked in today', onLeave: 'On leave today',
+  periodExpenses: 'Approved expenses in period', periodReports: 'Daily reports submitted', projectCosts: 'Project costs to date',
+  approvedBudget: 'Approved project budget', customerCollected: 'Customer payments received', customerOutstanding: 'Customer balance due',
+  expenseBreakdown: 'Expenses by project', costComparison: 'Project budget and cost', projectProgress: 'Project progress',
+  attendanceSites: 'Attendance by site today', recentReports: 'Recent daily reports', projectTable: 'Project register',
+};
+const metricIds = new Set<DashboardWidgetId>(dashboardWidgetIds.slice(0, 10));
+const money = (v: string | number) => '₹' + Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const csvCell = (value: unknown) => {
+  const s = String(value ?? '');
+  const safe = /^[\s]*[=+@\-]/.test(s) ? "'" + s : s;
+  return '"' + safe.replaceAll('"', '""') + '"';
+};
+function saveCsv(rows: (string | number)[][], name: string) {
+    const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a'); link.href = url; link.download = name; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function BarRows({ rows, format = money }: { rows: { label: string; value: number }[]; format?: (value: number) => string }) {
+  const max = Math.max(1, ...rows.map(row => row.value));
+  return <div className="space-y-4 p-5">{rows.map((row, i) => <div key={i} className="grid gap-2 sm:grid-cols-[minmax(0,12rem)_1fr_8rem] sm:items-center"><span className="truncate text-sm font-medium" title={row.label}>{row.label}</span><div className="h-3 overflow-hidden rounded-full bg-stone-100"><div className="h-full rounded-full bg-red-700" style={{ width: `${Math.max(0, row.value / max * 100)}%` }} /></div><span className="text-right text-sm tabular-nums">{format(row.value)}</span></div>)}{rows.length === 0 && <p className="text-sm text-zinc-500">No records in this view.</p>}</div>;
+}
+type Props = {
+  summary: DashboardSummary; projects: ProjectFinancial[]; operations: Operations | null; period: DashboardPeriod;
+  preset: PeriodPreset; range: { from: string; to: string }; selectPreset: (p: 'today' | 'week' | 'month') => void;
+  setPreset: Dispatch<SetStateAction<PeriodPreset>>; setRange: Dispatch<SetStateAction<{ from: string; to: string }>>;
+  scope: 'all' | 'project' | 'site'; scopeValue: string; setScope: Dispatch<SetStateAction<'all' | 'project' | 'site'>>;
+  setScopeValue: Dispatch<SetStateAction<string>>; availableProjects: { id: string; name: string; site: string; code: string }[];
+};
+
+export function AdminDashboard({ summary, projects, operations, period, preset, range, selectPreset, setPreset, setRange, scope, scopeValue, setScope, setScopeValue, availableProjects }: Props) {
+  const [widgets, setWidgets] = useState<DashboardWidget[]>(defaultDashboardWidgets);
+  const [customize, setCustomize] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+  const [dragged, setDragged] = useState<string | null>(null);
+  useEffect(() => { let live = true; fetch('/api/dashboard/layout').then(r => r.ok ? r.json() : Promise.reject()).then(data => {
+    const valid = parseDashboardWidgets(data.widgets); if (live && valid) setWidgets(valid);
+  }).catch(() => { if (live) setMessage('Could not load saved layout. You can still arrange this view.'); }); return () => { live = false; }; }, []);
+  const sites = [...new Set(availableProjects.map(p => p.site))].sort();
+  const active = projects.filter(p => ['planning', 'in_progress', 'on_hold'].includes(p.status)).length;
+  const metrics: Record<string, string | number> = {
+    activeProjects: active, employees: operations?.employees ?? 0, checkedIn: operations?.checkedIn ?? 0, onLeave: operations?.onLeave ?? 0,
+    periodExpenses: money(period.approvedExpenses), periodReports: period.submittedReports, projectCosts: money(summary.totalActualIncurredCost),
+    approvedBudget: money(summary.totalApprovedBudget), customerCollected: money(summary.totalCashCollected), customerOutstanding: money(summary.totalOutstandingReceivables),
+  };
+  function move(id: string, direction: number) { setWidgets(current => { const next = [...current]; const index = next.findIndex(w => w.id === id); const target = index + direction; if (index < 0 || target < 0 || target >= next.length) return current; [next[index], next[target]] = [next[target], next[index]]; return next; }); }
+  function dropOn(id: string) { if (!dragged || id === dragged) return; setWidgets(current => { const next = [...current]; const from = next.findIndex(w => w.id === dragged); const to = next.findIndex(w => w.id === id); if (from < 0 || to < 0) return current; next.splice(to, 0, next.splice(from, 1)[0]); return next; }); setDragged(null); }
+  async function saveLayout() { setSaving(true); setMessage(''); try { const response = await fetch('/api/dashboard/layout', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ widgets }) }); const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Could not save layout.'); setMessage('Dashboard layout saved for your account.'); setCustomize(false); } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not save layout.'); } finally { setSaving(false); } }
+  function exportView() {
+    const rows: (string | number)[][] = [['Daksina dashboard', scope === 'all' ? 'Company' : scope === 'site' ? `Site: ${scopeValue}` : `Project: ${availableProjects.find(p => p.id === scopeValue)?.name ?? scopeValue}`], ['Activity period', `${range.from} to ${range.to}`], [], ['Selected metric', 'Value']];
+    for (const widget of widgets) if (metricIds.has(widget.id)) rows.push([labels[widget.id], metrics[widget.id]]);
+    if (widgets.some(w => w.id === 'expenseBreakdown')) { rows.push([], ['Approved expenses by project', 'Site', 'Entries', 'Amount']); for (const p of period.expenseProjects) rows.push([p.projectName, p.site, p.count, p.total]); }
+    if (widgets.some(w => w.id === 'attendanceSites')) { rows.push([], ['Attendance site', 'Employees', 'Checked in', 'On leave']); for (const s of operations?.attendanceSites || []) rows.push([s.site, s.expected, s.present, s.onLeave]); }
+    if (widgets.some(w => ['costComparison', 'projectProgress', 'projectTable'].includes(w.id))) { rows.push([], ['Project', 'Site', 'Status', 'Progress %', 'Budget', 'Cost', 'Collected', 'Outstanding']); for (const p of projects) rows.push([p.projectName, p.siteLocation, p.status, p.progressPercent, p.approvedBudget, p.actualIncurredCost, p.cashCollected, p.outstandingReceivables]); }
+    if (widgets.some(w => w.id === 'recentReports')) { rows.push([], ['Daily report date', 'Project', 'Site', 'Work']); for (const r of period.recentReports) rows.push([r.date, r.project, r.site, r.work]); }
+    saveCsv(rows, `daksina-dashboard-${range.from}-${range.to}.csv`);
+  }
+  function renderWidget(widget: DashboardWidget) {
+    if (metricIds.has(widget.id)) return <div className="p-5"><p className="text-xs font-bold uppercase tracking-wide text-zinc-500">{labels[widget.id]}</p><p className="mt-3 text-2xl font-bold tabular-nums">{metrics[widget.id]}</p><p className="mt-2 text-xs text-zinc-500">{widget.id.startsWith('period') ? `${range.from} to ${range.to} · IST` : ['employees', 'checkedIn', 'onLeave'].includes(widget.id) ? `Today · ${operations?.date} · IST` : 'All recorded dates · selected scope'}</p></div>;
+    if (widget.id === 'expenseBreakdown') return widget.view === 'bar' ? <BarRows rows={period.expenseProjects.map(p => ({ label: `${p.projectName} · ${p.site}`, value: Number(p.total) }))} /> : <SimpleTable headers={['Project', 'Site', 'Entries', 'Approved amount']} rows={period.expenseProjects.map(p => [p.projectName, p.site, p.count, money(p.total)])} />;
+    if (widget.id === 'costComparison') return widget.view === 'bar' ? <div className="space-y-4 p-5">{projects.map(p => { const budget = Number(p.approvedBudget); const cost = Number(p.actualIncurredCost); const scale = Math.max(budget, cost, 1); return <div key={p.projectId}><div className="mb-2 flex justify-between gap-2 text-xs"><span className="truncate font-semibold">{p.projectName}</span><span className="whitespace-nowrap">{money(cost)} / {money(budget)}</span></div><div className="space-y-1" aria-label={`${p.projectName}: cost ${money(cost)}, budget ${money(budget)}`}><div className="h-2 rounded-full bg-stone-100"><div className="h-2 rounded-full bg-stone-400" style={{width: `${budget / scale * 100}%`}} /></div><div className="h-2 rounded-full bg-stone-100"><div className="h-2 rounded-full bg-red-700" style={{width: `${cost / scale * 100}%`}} /></div></div></div>; })}{!projects.length && <p className="text-sm text-zinc-500">No projects in this view.</p>}<p className="text-xs text-zinc-500">Grey: approved budget · red: cost to date</p></div> : <SimpleTable headers={['Project', 'Budget', 'Cost to date']} rows={projects.map(p => [p.projectName, money(p.approvedBudget), money(p.actualIncurredCost)])} />;
+    if (widget.id === 'projectProgress') return widget.view === 'bar' ? <BarRows rows={projects.map(p => ({ label: p.projectName, value: Number(p.progressPercent) }))} format={v => `${v}%`} /> : <SimpleTable headers={['Project', 'Status', 'Progress']} rows={projects.map(p => [p.projectName, p.status.replaceAll('_', ' '), `${p.progressPercent}%`])} />;
+    if (widget.id === 'attendanceSites') return widget.view === 'bar' ? <BarRows rows={(operations?.attendanceSites || []).map(s => ({ label: s.site, value: s.present }))} format={v => `${v} checked in`} /> : <SimpleTable headers={['Site', 'Employees', 'Checked in', 'On leave', 'Not checked in']} rows={(operations?.attendanceSites || []).map(s => [s.site, s.expected, s.present, s.onLeave, Math.max(0, s.expected - s.present - s.onLeave)])} />;
+    if (widget.id === 'recentReports') return <div className="divide-y divide-stone-100">{period.recentReports.map(r => <div key={r.id} className="p-4 text-sm"><strong>{r.project}</strong> · {r.site}<p className="mt-1 text-xs text-zinc-500">{r.date} · {r.work}</p></div>)}{!period.recentReports.length && <p className="p-5 text-sm text-zinc-500">No submitted reports in this period.</p>}</div>;
+    return <SimpleTable headers={['Project', 'Site', 'Progress', 'Budget', 'Cost to date']} rows={projects.map(p => [p.projectName, p.siteLocation, `${p.progressPercent}%`, money(p.approvedBudget), money(p.actualIncurredCost)])} />;
+  }
+  return <div className="space-y-5">
+    <div className="workspace-panel flex flex-wrap items-end gap-3 p-4"><div className="mr-auto"><strong className="text-sm">Dashboard filters</strong><p className="text-xs text-zinc-500">Every widget uses this scope. Expenses and reports also use the activity period.</p></div><label className="text-xs font-semibold">Show data for<select className="mt-1 block rounded-lg border p-2" value={scope} onChange={e => { setScope(e.target.value as Props['scope']); setScopeValue(''); }}><option value="all">Whole company</option><option value="site">One site</option><option value="project">One project</option></select></label>{scope !== 'all' && <label className="text-xs font-semibold">{scope === 'site' ? 'Site' : 'Project'}<select className="mt-1 block max-w-64 rounded-lg border p-2" value={scopeValue} onChange={e => setScopeValue(e.target.value)}><option value="">Choose {scope}</option>{scope === 'site' ? sites.map(s => <option key={s} value={s}>{s}</option>) : availableProjects.map(p => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}</select></label>}</div>
+    <div className="workspace-panel flex flex-wrap items-center gap-2 p-4"><div className="mr-auto"><strong className="text-sm">Activity period</strong><p className="text-xs text-zinc-500">{range.from} to {range.to} · IST</p></div>{([['today','Today'],['week','This week'],['month','This month']] as const).map(([id,label]) => <button key={id} className={'workspace-button ' + (preset === id ? 'primary' : '')} onClick={() => selectPreset(id)}>{label}</button>)}<button className={'workspace-button ' + (preset === 'custom' ? 'primary' : '')} onClick={() => setPreset('custom')}>Custom</button>{preset === 'custom' && <div className="flex w-full gap-3 border-t pt-3"><label className="text-xs">From<input className="mt-1 block rounded border p-2" type="date" value={range.from} max={range.to} onChange={e => setRange(r => ({ ...r, from: e.target.value }))} /></label><label className="text-xs">To<input className="mt-1 block rounded border p-2" type="date" value={range.to} min={range.from} onChange={e => setRange(r => ({ ...r, to: e.target.value }))} /></label></div>}</div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-zinc-500">{scope === 'all' ? 'Company' : scope === 'site' ? `Site: ${scopeValue}` : `Project: ${availableProjects.find(p => p.id === scopeValue)?.name ?? ''}`} · project finance is to date; activity and expenses use the selected period.</p><div className="flex gap-2"><button className="workspace-button" onClick={exportView}><Download size={14} />Export CSV</button><button className="workspace-button" onClick={() => setCustomize(v => !v)}><Settings2 size={14} />{customize ? 'Done arranging' : 'Customize dashboard'}</button></div></div>
+    {message && <p role="status" className="rounded-lg border border-stone-200 bg-white p-3 text-sm">{message}</p>}
+    {customize && <div className="workspace-panel p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold">Choose your data</h2><p className="text-xs text-zinc-500">Add or remove widgets, then drag cards or use arrows to set their order.</p></div><div className="flex gap-2"><button className="workspace-button" onClick={() => setWidgets(defaultDashboardWidgets)}>Restore defaults</button><button className="workspace-button primary" disabled={saving} onClick={saveLayout}>{saving ? 'Saving…' : 'Save layout'}</button></div></div><div className="mt-4 flex flex-wrap gap-2">{dashboardWidgetIds.map(id => <label key={id} className="flex cursor-pointer items-center gap-2 rounded-lg border border-stone-200 px-3 py-2 text-xs"><input type="checkbox" checked={widgets.some(w => w.id === id)} onChange={e => setWidgets(current => e.target.checked ? [...current, { id, view: metricIds.has(id) ? 'metric' : 'bar' }] : current.filter(w => w.id !== id))} />{labels[id]}</label>)}</div></div>}
+    {scope !== 'all' && !scopeValue ? <div className="workspace-empty">Choose a {scope} to see its dashboard.</div> : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{widgets.map((widget, index) => <section key={widget.id} draggable={customize} onDragStart={() => setDragged(widget.id)} onDragEnd={() => setDragged(null)} onDragOver={e => { if (customize) e.preventDefault(); }} onDrop={() => dropOn(widget.id)} className={'workspace-panel overflow-hidden ' + (metricIds.has(widget.id) ? '' : 'md:col-span-2')}><div className="flex items-center justify-between gap-2 border-b border-stone-100 px-4 py-3"><h2 className="text-sm font-semibold">{labels[widget.id]}</h2>{customize && <div className="flex items-center gap-1"><GripVertical size={15} className="text-zinc-400" /><button aria-label={`Move ${labels[widget.id]} up`} disabled={index === 0} onClick={() => move(widget.id, -1)} className="rounded p-1 hover:bg-stone-100 disabled:opacity-30"><ArrowUp size={14} /></button><button aria-label={`Move ${labels[widget.id]} down`} disabled={index === widgets.length - 1} onClick={() => move(widget.id, 1)} className="rounded p-1 hover:bg-stone-100 disabled:opacity-30"><ArrowDown size={14} /></button>{!metricIds.has(widget.id) && widget.id !== 'recentReports' && <select aria-label={`${labels[widget.id]} view`} className="rounded border p-1 text-xs" value={widget.view} onChange={e => setWidgets(current => current.map(w => w.id === widget.id ? { ...w, view: e.target.value as DashboardWidget['view'] } : w))}><option value="bar">Bar chart</option><option value="table">Table</option></select>}</div>}</div>{renderWidget(widget)}</section>)}{widgets.length === 0 && <div className="workspace-empty md:col-span-2">No widgets selected. Use Customize dashboard to add data.</div>}</div>}
+    <p className="text-xs text-zinc-500">Payroll totals are company wide and are available in Payroll & advances. Dashboard exports contain the selected widgets and current scope.</p>
+    <div className="flex flex-wrap gap-2"><Link className="workspace-button" href="/projects">Open projects</Link><Link className="workspace-button" href="/expenses">Open daily expenses</Link><Link className="workspace-button" href="/daily-reports">Open daily reports</Link></div>
+  </div>;
+}
+function SimpleTable({ headers, rows }: { headers: string[]; rows: (string | number)[][] }) { return <div className="overflow-x-auto"><table className="workspace-table"><thead><tr>{headers.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell}</td>)}</tr>)}{!rows.length && <tr><td colSpan={headers.length} className="workspace-empty">No records in this view.</td></tr>}</tbody></table></div>; }

@@ -70,6 +70,12 @@ export const users = pgTable(
   ]
 );
 
+export const dashboardLayouts = pgTable('dashboard_layouts', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  widgets: text('widgets').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const sessions = pgTable(
   'sessions',
   {

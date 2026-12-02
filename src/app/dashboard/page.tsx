@@ -5,7 +5,8 @@ import { ArrowUpRight, RefreshCw, ArrowRight, CheckCircle2 } from 'lucide-react'
 import { AppShell } from '@/components/layout/AppShell';
 import { PageHeading, MetricCard } from '@/components/workspace/WorkspaceUI';
 import { presetRange, type PeriodPreset } from '@/services/dashboard-period';
-interface DashboardSummary {
+import { AdminDashboard } from './AdminDashboard';
+export interface DashboardSummary {
   totalApprovedBudget: string;
   totalActualIncurredCost: string;
   totalApprovedCommitments: string;
@@ -32,7 +33,7 @@ interface DashboardSummary {
   totalPayrollOutstanding: string;
 }
 
-interface ProjectFinancial {
+export interface ProjectFinancial {
   status: string;
   progressPercent: string;
   siteLocation: string;
@@ -61,8 +62,8 @@ interface ProjectFinancial {
 }
 
 
-type Operations = { date: string; employees: number; checkedIn: number; onLeave: number; attendanceSites: {site:string;expected:number;present:number;onLeave:number}[]; pendingLeave: number | null; pendingAttendance: number | null; newEnquiries: number | null };
-type DashboardPeriod = { from:string; to:string; approvedExpenses:string; approvedExpenseCount:number; pendingExpenses:number; submittedReports:number; reportProjects:number; expenseProjects:{projectId:string;projectCode:string;projectName:string;site:string;count:number;total:string}[]; expenseSites:{site:string;count:number;total:string}[]; recentReports:{id:string;date:string;project:string;site:string;work:string}[] };
+export type Operations = { date: string; employees: number; checkedIn: number; onLeave: number; attendanceSites: {site:string;expected:number;present:number;onLeave:number}[]; pendingLeave: number | null; pendingAttendance: number | null; newEnquiries: number | null };
+export type DashboardPeriod = { from:string; to:string; approvedExpenses:string; approvedExpenseCount:number; pendingExpenses:number; submittedReports:number; reportProjects:number; expenseProjects:{projectId:string;projectCode:string;projectName:string;site:string;count:number;total:string}[]; expenseSites:{site:string;count:number;total:string}[]; recentReports:{id:string;date:string;project:string;site:string;work:string}[] };
 const money = (value: string | number) => '₹' + Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 export default function DashboardPage() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
@@ -70,6 +71,9 @@ export default function DashboardPage() {
   const [operations, setOperations] = useState<Operations | null>(null);
   const [role, setRole] = useState('');
   const [period, setPeriod] = useState<DashboardPeriod | null>(null);
+  const [scope, setScope] = useState<'all' | 'project' | 'site'>('all');
+  const [scopeValue, setScopeValue] = useState('');
+  const [availableProjects, setAvailableProjects] = useState<{id:string;name:string;site:string;code:string}[]>([]);
   const [preset, setPreset] = useState<PeriodPreset>('today');
   const [range, setRange] = useState(() => presetRange('today'));
   const [loading, setLoading] = useState(true);
@@ -79,16 +83,17 @@ export default function DashboardPage() {
   const [site, setSite] = useState('');
   const [status, setStatus] = useState('');
   async function refresh() {
-    setLoading(true); setError(''); setPeriod(null);
+    if (scope !== 'all' && !scopeValue) { setLoading(false); setError(''); return; }
+    setLoading(true); setError('');
     try {
-      const response = await fetch('/api/dashboard?' + new URLSearchParams(range));
+      const response = await fetch('/api/dashboard?' + new URLSearchParams({ ...range, scope, scopeValue }));
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not load dashboard.');
-      setSummary(data.summary); setProjects(data.projects); setOperations(data.operations); setRole(data.role); setPeriod(data.period);
+      setSummary(data.summary); setProjects(data.projects); setOperations(data.operations); setRole(data.role); setPeriod(data.period); setAvailableProjects(data.availableProjects || []);
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not load dashboard.'); }
     finally { setLoading(false); }
   }
-  useEffect(() => { void refresh(); }, [range.from, range.to]);
+  useEffect(() => { void refresh(); }, [range.from, range.to, scope, scopeValue]);
   function selectPreset(value: Exclude<PeriodPreset,'custom'>) { setPreset(value); setRange(presetRange(value)); }
   const shown = projects.filter(p => (!site || p.siteLocation === site) && (!status || p.status === status) && (p.projectName + ' ' + p.projectCode).toLowerCase().includes(query.toLowerCase()));
   const active = projects.filter(p => ['planning', 'in_progress', 'on_hold'].includes(p.status)).length;
@@ -102,6 +107,8 @@ export default function DashboardPage() {
     <PageHeading eyebrow="Your business at a glance" title="Company overview" description="A clear view of your team, project costs and the work that needs attention." actions={<><button className="workspace-button" onClick={refresh} disabled={loading}><RefreshCw size={14} className={loading ? 'animate-spin' : ''} />Refresh</button><Link className="workspace-button primary" href="/projects">Open projects<ArrowUpRight size={15} /></Link></>} />
     <div className="grid gap-3 md:grid-cols-2"><Link href="/operations/workshop" className="workspace-panel p-5 hover:border-red-400"><strong className="block text-lg">Workshop</strong><span className="mt-1 block text-sm text-zinc-500">Electricity bills, raw material inward, production and dispatch records →</span></Link><Link href="/operations/consumables" className="workspace-panel p-5 hover:border-red-400"><strong className="block text-lg">Sites / Projects</strong><span className="mt-1 block text-sm text-zinc-500">Project consumables, transportation costs and site records →</span></Link></div>
     {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error} <button onClick={refresh} className="ml-2 underline">Try again</button></div>}
+    {role === 'owner_admin' && summary && period && <AdminDashboard summary={summary} projects={projects} operations={operations} period={period} preset={preset} range={range} selectPreset={selectPreset} setPreset={setPreset} setRange={setRange} scope={scope} scopeValue={scopeValue} setScope={setScope} setScopeValue={setScopeValue} availableProjects={availableProjects} />}
+    {role !== 'owner_admin' && <>
     {role === 'owner_admin' && <div className="workspace-panel flex flex-wrap items-center justify-between gap-3 p-4"><div><p className="text-sm font-semibold">Activity period</p><p className="text-xs text-zinc-500">Expenses and daily reports from {range.from} to {range.to} · IST</p></div><div className="flex flex-wrap items-center gap-2">{([['today','Today'],['week','This week'],['month','This month']] as const).map(([value,label])=><button key={value} className={'workspace-button '+(preset===value?'primary':'')} onClick={()=>selectPreset(value)}>{label}</button>)}<button className={'workspace-button '+(preset==='custom'?'primary':'')} onClick={()=>setPreset('custom')}>Custom</button></div>{preset==='custom'&&<div className="flex w-full flex-wrap gap-3 border-t pt-3"><label className="text-xs font-semibold">From<input type="date" max={range.to} className="mt-1 block rounded-lg border p-2" value={range.from} onChange={e=>setRange(current=>({...current,from:e.target.value}))}/></label><label className="text-xs font-semibold">To<input type="date" min={range.from} max={presetRange('today').to} className="mt-1 block rounded-lg border p-2" value={range.to} onChange={e=>setRange(current=>({...current,to:e.target.value}))}/></label></div>}</div>}
     {loading && !summary ? <p role="status" className="workspace-empty">Loading your latest records…</p> : summary && <>
       {role==='owner_admin'&&period&&<><div className="workspace-metrics"><MetricCard label="Approved site expenses in period" value={money(period.approvedExpenses)} detail={`${period.approvedExpenseCount} expense entries · ${period.pendingExpenses} awaiting approval`} /><MetricCard label="Daily reports submitted" value={period.submittedReports} detail={`${period.reportProjects} projects reported in period`} /></div><div className="grid gap-5 xl:grid-cols-2"><section className="workspace-panel"><div className="workspace-panel-heading"><div><h2>Expenses by project and site</h2><p>Approved expenses only · {period.from} to {period.to}</p></div></div><div className="overflow-x-auto"><table className="workspace-table"><thead><tr><th>Project / site</th><th>Entries</th><th className="text-right">Amount</th></tr></thead><tbody>{period.expenseProjects.map(item=><tr key={item.projectId}><td><Link href={'/projects/'+item.projectId} className="font-semibold hover:text-red-700">{item.projectName}</Link><p className="text-xs text-zinc-500">{item.projectCode} · {item.site}</p></td><td>{item.count}</td><td className="numeric">{money(item.total)}</td></tr>)}{!period.expenseProjects.length&&<tr><td colSpan={3} className="workspace-empty">No approved project expenses in this period.</td></tr>}</tbody></table></div></section><section className="workspace-panel"><div className="workspace-panel-heading"><div><h2>Recent daily reports</h2><p>Submitted progress from your sites.</p></div><Link href="/daily-reports">View all →</Link></div><div className="divide-y divide-stone-200">{period.recentReports.map(item=><Link key={item.id} href="/daily-reports" className="block p-4 hover:bg-stone-50"><p className="text-sm font-semibold">{item.project} <span className="font-normal text-zinc-500">· {item.site}</span></p><p className="mt-1 text-xs text-zinc-500">{item.date} · {item.work}</p></Link>)}{!period.recentReports.length&&<p className="workspace-empty">No submitted reports in this period.</p>}</div></section></div></>}
@@ -144,6 +151,7 @@ export default function DashboardPage() {
         <div className="flex flex-wrap gap-3 border-b border-[#eef0e8] p-4"><input aria-label="Search projects" className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-xs" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search project name or code…" /><select aria-label="Project site" className="max-w-full rounded-lg border px-3 py-2 text-xs" value={site} onChange={e => setSite(e.target.value)}><option value="">All sites</option>{[...new Set(projects.map(p => p.siteLocation))].map(s => <option key={s}>{s}</option>)}</select><select aria-label="Project status" className="rounded-lg border px-3 py-2 text-xs" value={status} onChange={e => setStatus(e.target.value)}><option value="">All statuses</option>{['planning', 'in_progress', 'on_hold', 'completed', 'cancelled'].map(s => <option key={s} value={s}>{s.replaceAll('_', ' ')}</option>)}</select></div>
         <div className="overflow-x-auto"><table className="workspace-table"><thead><tr><th>Project / site</th><th>Progress</th><th className="text-right">Budget</th><th className="text-right">Cost to date</th><th>Cost status</th><th><span className="sr-only">Open</span></th></tr></thead><tbody>{shown.map(project => <tr key={project.projectId}><td><Link href={'/projects/' + project.projectId} className="font-semibold hover:text-red-700">{project.projectName}</Link><p className="mt-1 text-[11px] text-zinc-500">{project.projectCode} · {project.siteLocation}</p></td><td><span className="text-xs">{project.progressPercent}%</span><progress className="mt-2 block h-1.5 w-24 accent-[#47725c]" max={100} value={Number(project.progressPercent)} aria-label={project.projectName + ' progress'} /></td><td className="numeric">{money(project.approvedBudget)}</td><td className="numeric">{money(project.actualIncurredCost)}</td><td><span className={'workspace-badge ' + (!project.isProfitCalculationComplete ? 'warn' : project.isOverBudget ? 'bad' : 'good')}>{!project.isProfitCalculationComplete ? 'Costs incomplete' : project.isOverBudget ? 'Over budget' : 'Within budget'}</span></td><td><Link aria-label={'Open ' + project.projectName} href={'/projects/' + project.projectId}><ArrowUpRight size={16} /></Link></td></tr>)}{!shown.length && <tr><td colSpan={6} className="workspace-empty">{projects.length ? 'No projects match these filters.' : 'No projects yet. Create a customer, then add your first project.'}</td></tr>}</tbody></table></div>
       </section>
+    </>}
     </>}
   </div></AppShell>;
 }
