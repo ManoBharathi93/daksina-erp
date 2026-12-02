@@ -27,7 +27,7 @@ export async function GET() {
     ]);
     const siteProjects = session.role === 'supervisor' && session.assignedSite ? projectRows.filter(p => p.site.toLowerCase() === session.assignedSite!.toLowerCase()) : projectRows;
     const ids = new Set(siteProjects.map(p => p.id));
-    return NextResponse.json({ projects: siteProjects, bills: session.role === 'supervisor' ? [] : bills, movements: session.role === 'supervisor' ? [] : movements, consumables: consumables.filter(row => ids.has(row.projectId)), transportation: transportation.filter(row => ids.has(row.projectId)), choices: consumableChoices });
+    return NextResponse.json({ projects: siteProjects, bills: session.role === 'supervisor' ? [] : bills, movements: session.role === 'supervisor' ? [] : movements, consumables: consumables.filter(row => ids.has(row.projectId)), transportation: transportation.filter(row => ids.has(row.projectId)), choices: consumableChoices, canEdit: ['owner_admin', 'project_manager'].includes(session.role), canDelete: session.role === 'owner_admin' });
   } catch (error) { console.error('[Operations GET]', error); return NextResponse.json({ error: 'Could not load operations.' }, { status: 500 }); }
 }
 
@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
       if (movement === 'outward' && !projectId) throw new Error('Choose a project / site for material outward.');
       if (projectId && !(await db.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).limit(1)).length) throw new Error('Choose an existing project.');
       const row = await db.transaction(async tx => {
-        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${material.toLowerCase() + '|' + unit.toLowerCase() + '|' + (movement === 'dispatch' || movement === 'production' ? 'finished' : 'raw')}))`);
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(1948303)`);
         if (movement === 'consumption' || movement === 'outward' || movement === 'dispatch') {
           const history = await tx.select({ kind: workshopMovements.kind, material: workshopMovements.material, unit: workshopMovements.unit, quantity: workshopMovements.quantity }).from(workshopMovements);
           if (balanceFor(history, material, unit, movement === 'dispatch').lessThan(quantity)) throw new Error('Insufficient workshop stock for this movement.');

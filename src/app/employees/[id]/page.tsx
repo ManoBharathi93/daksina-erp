@@ -43,6 +43,10 @@ export default function EmployeeDetailPage() {
   const [payBasis, setPayBasis] = useState<'monthly' | 'daily'>('monthly');
   const [basicPay, setBasicPay] = useState('');
   const [overtimeRatePerHour, setOvertimeRatePerHour] = useState('0');
+  const [pfEmployeePercent, setPfEmployeePercent] = useState('0.00');
+  const [pfEmployerPercent, setPfEmployerPercent] = useState('0.00');
+  const [esiEmployeePercent, setEsiEmployeePercent] = useState('0.00');
+  const [esiEmployerPercent, setEsiEmployerPercent] = useState('0.00');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -57,6 +61,10 @@ export default function EmployeeDetailPage() {
         setPayBasis(data.employee.salaryStructure?.payBasis === 'daily' ? 'daily' : data.employee.employmentType === 'daily_wage' && !data.employee.salaryStructure ? 'daily' : 'monthly');
         setBasicPay(data.employee.salaryStructure?.basicPay ?? '');
         setOvertimeRatePerHour(data.employee.salaryStructure?.overtimeRatePerHour ?? '0');
+        setPfEmployeePercent(data.employee.salaryStructure?.providentFundEmployeePercent ?? '0.00');
+        setPfEmployerPercent(data.employee.salaryStructure?.providentFundEmployerPercent ?? '0.00');
+        setEsiEmployeePercent(data.employee.salaryStructure?.esiEmployeePercent ?? '0.00');
+        setEsiEmployerPercent(data.employee.salaryStructure?.esiEmployerPercent ?? '0.00');
       }
     } catch {
       // Ignore
@@ -138,7 +146,7 @@ export default function EmployeeDetailPage() {
       const res = await fetch(`/api/employees/${employeeId}/pay`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ payBasis, basicPay, overtimeRatePerHour }),
+        body: JSON.stringify({ payBasis, basicPay, overtimeRatePerHour, pfEmployeePercent, pfEmployerPercent, esiEmployeePercent, esiEmployerPercent }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Unable to save pay.');
@@ -308,14 +316,6 @@ export default function EmployeeDetailPage() {
                         <span className="font-bold text-zinc-800">₹{employee.salaryStructure.basicPay}/{employee.salaryStructure.payBasis === 'daily' ? 'day' : 'month'}</span>
                       </div>
                       <div>
-                        <span className="text-zinc-400 block">Dearness Allowance (DA)</span>
-                        <span className="font-bold text-zinc-800">₹{employee.salaryStructure.dearnessAllowance}</span>
-                      </div>
-                      <div>
-                        <span className="text-zinc-400 block">House Rent Allowance (HRA)</span>
-                        <span className="font-bold text-zinc-800">₹{employee.salaryStructure.houseRentAllowance}</span>
-                      </div>
-                      <div>
                         <span className="text-zinc-400 block">PF Contribution</span>
                         <span className="font-semibold text-zinc-700">{employee.salaryStructure.providentFundEmployeePercent}% Employee / {employee.salaryStructure.providentFundEmployerPercent}% Employer</span>
                       </div>
@@ -339,8 +339,14 @@ export default function EmployeeDetailPage() {
                       <label className="font-semibold text-zinc-700">Overtime rate per hour (₹)
                         <input type="number" min="0" step="0.01" required value={overtimeRatePerHour} onChange={(e) => setOvertimeRatePerHour(e.target.value)} className="mt-1 w-full rounded-lg border border-zinc-300 p-2" />
                       </label>
+                      {([
+                        ['PF employee (%)', pfEmployeePercent, setPfEmployeePercent],
+                        ['PF employer (%)', pfEmployerPercent, setPfEmployerPercent],
+                        ['ESI employee (%)', esiEmployeePercent, setEsiEmployeePercent],
+                        ['ESI employer (%)', esiEmployerPercent, setEsiEmployerPercent],
+                      ] as const).map(([label, value, setValue]) => <label key={label} className="font-semibold text-zinc-700">{label}<input type="number" min="0" max="100" step="0.01" required value={value} onChange={e => setValue(e.target.value)} className="mt-1 w-full rounded-lg border border-zinc-300 p-2" /></label>)}
                       <div className="flex items-end"><button disabled={paySaving} className="rounded-lg bg-[#BC2229] px-4 py-2 font-bold text-white disabled:opacity-50">{paySaving ? 'Saving…' : 'Save pay details'}</button></div>
-                      <p className="sm:col-span-2 text-xs text-zinc-500">Monthly pay is prorated by payable days. Daily wage is multiplied by payable days. Existing allowances and statutory settings are carried forward when changing a rate.</p>
+                      <p className="sm:col-span-2 text-xs text-zinc-500">Monthly pay is prorated by payable days. Daily wage is multiplied by payable days. Previously approved payslips are unchanged.</p>
                     </form>}
                   </div>
                 )}

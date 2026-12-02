@@ -37,10 +37,12 @@ export async function GET(
       return NextResponse.json({ error: 'Employee not found.' }, { status: 404 });
     }
 
+    const canManageFile = await canManageEmployeeFile(session, emp);
     // Role-based field filtering: Bank details & salary structures hidden from ordinary supervisors
     const canViewFinancials =
       session.role === 'owner_admin' ||
       session.role === 'hr_manager' ||
+      (session.role === 'project_manager' && canManageFile) ||
       session.role === 'payroll_manager' ||
       session.employeeId === employeeId;
 
@@ -55,7 +57,6 @@ export async function GET(
     }
 
     // Documents query with privacy: Managers cannot view bank passbooks/identity documents
-    const canManageFile = await canManageEmployeeFile(session, emp);
     const canViewDocuments = canManageFile || session.employeeId === employeeId;
     const docs = canViewDocuments ? await db
       .select({
@@ -105,7 +106,7 @@ export async function GET(
       canManageDocuments: canManageFile || session.employeeId === employeeId,
       canEditProfile: session.role === 'owner_admin' || session.role === 'hr_manager' || (session.role === 'project_manager' && canManageFile),
       canEditAssignment: session.role === 'owner_admin',
-      canManagePay: AuthService.hasPermission(session.role, 'manage_employees'),
+      canManagePay: AuthService.hasPermission(session.role, 'manage_employees') || (session.role === 'project_manager' && canManageFile),
       leaveAllocations: allocations,
     };
 
