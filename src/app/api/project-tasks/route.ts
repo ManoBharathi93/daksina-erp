@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
 import { employees, projectTasks, projects } from '@/db/schema';
 import { AuthService } from '@/services/auth';
@@ -23,11 +23,11 @@ export async function GET(req: NextRequest) {
   const availableProjects = allProjects.filter(project => canWriteDailyReport(session, project));
   const projectIds = new Set(availableProjects.map(project => project.id));
   if (projectId && !projectIds.has(projectId)) return NextResponse.json({ error: 'Project unavailable.' }, { status: 403 });
-  const rows = await db.select({ task: projectTasks, project: projects, employee: employees })
+  const rows = availableProjects.length ? await db.select({ task: projectTasks, project: projects, employee: employees })
     .from(projectTasks).innerJoin(projects, eq(projectTasks.projectId, projects.id))
     .innerJoin(employees, eq(projectTasks.employeeId, employees.id))
-    .where(and(...[date ? eq(projectTasks.plannedDate, date) : undefined, projectId ? eq(projectTasks.projectId, projectId) : undefined, status ? eq(projectTasks.status, status) : undefined].filter((x): x is NonNullable<typeof x> => !!x)))
-    .orderBy(desc(projectTasks.plannedDate), desc(projectTasks.createdAt)).limit(500);
+    .where(and(inArray(projectTasks.projectId, [...projectIds]), ...[date ? eq(projectTasks.plannedDate, date) : undefined, projectId ? eq(projectTasks.projectId, projectId) : undefined, status ? eq(projectTasks.status, status) : undefined].filter((x): x is NonNullable<typeof x> => !!x)))
+    .orderBy(desc(projectTasks.plannedDate), desc(projectTasks.createdAt)).limit(500) : [];
   const allEmployees = await db.select({ id: employees.id, employeeCode: employees.employeeCode, firstName: employees.firstName, lastName: employees.lastName, assignedSite: employees.assignedSite, assignedProjectId: employees.assignedProjectId })
     .from(employees).where(eq(employees.employmentStatus, 'active'));
   return NextResponse.json({
