@@ -6,7 +6,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { PageHeading } from "@/components/workspace/WorkspaceUI";
 import { istToday } from "@/services/dashboard-period";
 
-type Item = { name: string; quantity: number; unit: string; location: string };
+type Item = { name: string; quantity: number; unit: string; location: string; sourceTaskId?: string; hasCompletionPhoto?: boolean };
 type Usage = { name: string; quantity: number; unit: string };
 type Report = {
   id: string;
@@ -68,6 +68,7 @@ export default function DailyReportsPage() {
     [mode, setMode] = useState<"list" | "form">("list"),
     [step, setStep] = useState(0);
   const [photoStages, setPhotoStages] = useState<string[]>([]);
+  const [taskMessage, setTaskMessage] = useState('');
   const [correctionReason, setCorrectionReason] = useState("");
   const [from, setFrom] = useState(""),
     [to, setTo] = useState(""),
@@ -130,6 +131,23 @@ export default function DailyReportsPage() {
   }
   function patch<K extends keyof Form>(key: K, value: Form[K]) {
     setForm((current) => ({ ...current, [key]: value }));
+  }
+  async function importCompletedTasks() {
+    setTaskMessage('');
+    if (!form.projectId || !form.reportDate) { setTaskMessage('Choose a project and date first.'); return; }
+    const query = new URLSearchParams({ projectId: form.projectId, date: form.reportDate, status: 'done' });
+    const response = await fetch(`/api/project-tasks?${query}`);
+    const data = await response.json();
+    if (!response.ok) { setTaskMessage(data.error || 'Could not load completed tasks.'); return; }
+    const completed = (data.tasks as { id: string; title: string; employeeName: string; hasPhoto: boolean }[]);
+    if (!completed.length) { setTaskMessage('No completed tasks are recorded for this project and date.'); return; }
+    const existing = form.workItems.filter(item => item.name.trim());
+    const importedIds = new Set(existing.map(item => item.sourceTaskId));
+    const items = completed.filter(task => !importedIds.has(task.id)).map(task => ({ name: task.title, quantity: 1, unit: 'task', location: task.employeeName.slice(0, 120), sourceTaskId: task.id, hasCompletionPhoto: task.hasPhoto }));
+    if (!items.length) { setTaskMessage('All completed tasks for this project and date are already in this report.'); return; }
+    if (existing.length + items.length > 30) { setTaskMessage('This report allows 30 work items. Remove some before importing.'); return; }
+    patch('workItems', [...existing, ...items]);
+    setTaskMessage(`${items.length} completed task${items.length === 1 ? '' : 's'} added. Review the work items before submitting.`);
   }
   function changeList<
     K extends "workItems" | "manpower" | "equipment" | "materials",
@@ -384,6 +402,7 @@ export default function DailyReportsPage() {
                             .join(" · ")
                         : "No work items recorded yet."}
                     </p>
+                    {report.workItems.some(item => item.sourceTaskId && item.hasCompletionPhoto) && <div className="mt-2 flex flex-wrap gap-2">{report.workItems.filter(item => item.sourceTaskId && item.hasCompletionPhoto).map((item, index) => <a key={`${item.sourceTaskId}-${index}`} className="text-xs font-semibold text-red-700 underline" href={`/api/project-tasks/${item.sourceTaskId}/photo`} target="_blank" rel="noreferrer">{item.location || item.name} · completion photo ↗</a>)}</div>}
                     {selected === report.id && (
                       <div className="mt-4 grid gap-4 rounded-xl bg-stone-50 p-4 text-sm md:grid-cols-2">
                         <div>
@@ -504,7 +523,8 @@ export default function DailyReportsPage() {
                       />
                     </label>
                   </div>
-                  <h2 className="text-sm font-semibold">Work completed</h2>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">Work completed</h2><button type="button" className="workspace-button" onClick={() => void importCompletedTasks()}>Import completed employee tasks</button></div>
+                  {taskMessage && <p role="status" className="text-sm text-zinc-700">{taskMessage}</p>}
                   {form.workItems.map((item, i) => (
                     <div
                       key={i}

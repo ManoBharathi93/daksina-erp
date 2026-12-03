@@ -613,6 +613,27 @@ export const dailyProgressReports = pgTable('daily_progress_reports', {
   check('daily_report_status_check', sql`${table.status} IN ('draft', 'submitted')`),
 ]);
 
+export const projectTasks = pgTable('project_tasks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').notNull().references(() => projects.id),
+  employeeId: uuid('employee_id').notNull().references(() => employees.id),
+  title: text('title').notNull(),
+  description: text('description').notNull().default(''),
+  plannedDate: date('planned_date').notNull(),
+  status: text('status').notNull().default('planned'),
+  completionNote: text('completion_note').notNull().default(''),
+  photoKey: text('photo_key'),
+  completedAt: timestamp('completed_at', { withTimezone: true }),
+  createdBy: uuid('created_by').notNull().references(() => users.id),
+  updatedBy: uuid('updated_by').notNull().references(() => users.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, table => [
+  index('idx_project_tasks_project_date').on(table.projectId, table.plannedDate),
+  index('idx_project_tasks_employee_date').on(table.employeeId, table.plannedDate),
+  check('project_tasks_status_check', sql`${table.status} IN ('planned', 'in_progress', 'done')`),
+]);
+
 export const projectExpenses = pgTable(
   'project_expenses',
   {

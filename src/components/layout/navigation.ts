@@ -7,6 +7,7 @@ export const workspaceNavigation = [
   { group: 'Sites / Projects', label: 'Transportation', href: '/operations/transport', icon: Truck, roles: ['owner_admin', 'project_manager', 'supervisor', 'accountant'] },
   { group: 'Sites / Projects', label: 'Labour costs', href: '/labour-costs', icon: Receipt, roles: ['owner_admin', 'project_manager'] },
   { group: 'Projects & customers', label: 'Projects', href: '/projects', icon: Briefcase, roles: ['owner_admin', 'project_manager', 'accountant', 'customer_client'] },
+  { group: 'Projects & customers', label: 'Daily tasks', href: '/project-tasks', icon: ClipboardList, roles: ['owner_admin', 'project_manager', 'supervisor'] },
   { group: 'Projects & customers', label: 'Daily reports', href: '/daily-reports', icon: ClipboardList, roles: ['owner_admin', 'project_manager', 'supervisor'] },
   { group: 'Projects & customers', label: 'Daily expenses', href: '/expenses', icon: Receipt, roles: ['owner_admin'] },
   { group: 'Projects & customers', label: 'Customers', href: '/customers', icon: Building2, roles: ['owner_admin', 'project_manager', 'accountant'] },

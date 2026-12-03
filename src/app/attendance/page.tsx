@@ -28,6 +28,7 @@ export default function AttendancePage() {
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const cameraStreamRef = useRef<MediaStream | null>(null);
@@ -63,17 +64,16 @@ export default function AttendancePage() {
 
     const openCamera = async () => {
       if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-        setCameraError(
-          'Live camera access requires localhost or HTTPS. Use the device camera button below, or open this ERP through HTTPS.',
-        );
+        setCameraError('Live camera access requires localhost or HTTPS. Open this ERP through HTTPS.');
         setCameraStarting(false);
         return;
       }
 
       try {
+        stopCamera();
         const stream = await navigator.mediaDevices.getUserMedia({
           video: {
-            facingMode: { ideal: 'environment' },
+            facingMode: { ideal: facingMode },
             width: { ideal: 1280 },
             height: { ideal: 720 },
           },
@@ -105,7 +105,7 @@ export default function AttendancePage() {
       cancelled = true;
       stopCamera();
     };
-  }, [cameraOpen, stopCamera]);
+  }, [cameraOpen, facingMode, stopCamera]);
 
   useEffect(() => {
     const updateClock = () => {
@@ -157,6 +157,14 @@ export default function AttendancePage() {
     setCameraError(null);
     setCameraStarting(true);
     setCameraOpen(true);
+  };
+
+  const switchCamera = (mode: 'user' | 'environment') => {
+    if (mode === facingMode) return;
+    stopCamera();
+    setCameraError(null);
+    setCameraStarting(true);
+    setFacingMode(mode);
   };
 
   const handleCapturePhoto = () => {
@@ -504,6 +512,7 @@ export default function AttendancePage() {
               <video ref={videoRef} autoPlay playsInline muted className="max-h-[65vh] w-full object-contain" />
               {cameraStarting && <div className="absolute text-sm font-semibold text-white">Starting camera…</div>}
             </div>
+            <div className="mt-4 flex gap-2" role="group" aria-label="Camera direction"><button type="button" aria-pressed={facingMode === 'user'} onClick={() => switchCamera('user')} className={'workspace-button ' + (facingMode === 'user' ? 'primary' : '')}>Selfie / front camera</button><button type="button" aria-pressed={facingMode === 'environment'} onClick={() => switchCamera('environment')} className={'workspace-button ' + (facingMode === 'environment' ? 'primary' : '')}>Back camera</button></div>
 
             {cameraError && (
               <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">

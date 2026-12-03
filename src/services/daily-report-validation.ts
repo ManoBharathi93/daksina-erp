@@ -6,6 +6,8 @@ const workItem = z.object({
   quantity: z.number().positive().max(1000000),
   unit: z.string().trim().min(1).max(24),
   location: z.string().trim().max(120).default(""),
+  sourceTaskId: z.uuid().optional(),
+  hasCompletionPhoto: z.boolean().optional(),
 });
 const countItem = z.object({
   name: z.string().trim().min(1).max(100),
