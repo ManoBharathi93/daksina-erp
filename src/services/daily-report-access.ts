@@ -18,5 +18,20 @@ export function canWriteDailyReport(
   if (session.role === "owner_admin") return true;
   if (session.role === "project_manager")
     return project.projectManagerId === session.userId;
-  return session.role === "supervisor";
+  return session.role !== "employee" && session.role !== "customer_client";
+}
+
+export function canEditDailyReport(session: UserSession, project: ReportProjectAccess, authorId: string): boolean {
+  if (session.role === 'owner_admin') return true;
+  if (session.role === 'project_manager') return project.projectManagerId === session.userId;
+  if (session.role === 'supervisor') return authorId === session.userId;
+  return session.role !== 'employee' && session.role !== 'customer_client';
+}
+
+export function canViewDailyReport(session: UserSession, project: ReportProjectAccess, authorId: string, status: string): boolean {
+  if (session.role === 'owner_admin' || authorId === session.userId) return true;
+  if (session.role === 'project_manager') return project.projectManagerId === session.userId;
+  if (status === 'draft') return false;
+  if (session.role === 'supervisor') return false;
+  return session.role !== 'employee' && session.role !== 'customer_client';
 }

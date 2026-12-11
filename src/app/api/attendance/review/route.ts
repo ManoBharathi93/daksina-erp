@@ -4,6 +4,7 @@ import { attendanceRecords } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { AuthService } from '@/services/auth';
 import { AuditService } from '@/services/audit';
+import { canAccess } from '@/services/role-access';
 
 export async function POST(req: NextRequest) {
   try {
@@ -12,7 +13,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized: Session required.' }, { status: 401 });
     }
 
-    if (!AuthService.hasPermission(session.role, 'review_attendance')) {
+    if (!await canAccess(session, 'attendance', 'update')) {
       return NextResponse.json(
         { error: 'Forbidden: Insufficient privileges to review attendance.' },
         { status: 403 }

@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { projectTasks } from '@/db/schema';
 import { AuthService } from '@/services/auth';
+import { canAccess } from '@/services/role-access';
 import { AuditService } from '@/services/audit';
 import { canManageProjectTask, taskWithProject } from '@/services/project-task-access';
 import { getStorageProvider } from '@/services/storage';
@@ -21,6 +22,7 @@ export async function GET(_req: NextRequest, { params }: Context) {
   const { id } = await params;
   const access = await authorized(id);
   if (!access) return NextResponse.json({ error: 'Photo unavailable.' }, { status: 404 });
+  if (!await canAccess(access.session, 'project_tasks', 'read')) return NextResponse.json({ error: 'Photo unavailable.' }, { status: 404 });
   if (!access.row.task.photoKey) return NextResponse.json({ error: 'Photo not found.' }, { status: 404 });
   const { buffer } = await getStorageProvider().readFile(access.row.task.photoKey);
   return new NextResponse(new Uint8Array(buffer), { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
@@ -29,6 +31,7 @@ export async function POST(req: NextRequest, { params }: Context) {
   const { id } = await params;
   const access = await authorized(id);
   if (!access) return NextResponse.json({ error: 'Task unavailable.' }, { status: 404 });
+  if (!await canAccess(access.session, 'project_tasks', 'update')) return NextResponse.json({ error: 'Task unavailable.' }, { status: 404 });
   if (access.row.task.status !== 'done') return NextResponse.json({ error: 'Mark the task Done before attaching a completion photo.' }, { status: 400 });
   const form = await req.formData();
   const file = form.get('photo');

@@ -4,12 +4,10 @@ import { z } from "zod";
 import { db } from "@/db";
 import { dailyProgressReports, projects, users } from "@/db/schema";
 import { AuthService } from "@/services/auth";
+import { canAccess, roleAccess } from "@/services/role-access";
 import { AuditService } from "@/services/audit";
 import { istToday } from "@/services/dashboard-period";
-import {
-  canReadDailyReports,
-  canWriteDailyReport,
-} from "@/services/daily-report-access";
+import { canEditDailyReport, canViewDailyReport, canWriteDailyReport } from "@/services/daily-report-access";
 import {
   reportDateSchema,
   reportInput,
@@ -22,7 +20,7 @@ export async function GET(req: NextRequest) {
       { error: "Sign in to view reports." },
       { status: 401 },
     );
-  if (!canReadDailyReports(session))
+  if (!await canAccess(session, 'daily_reports', 'read'))
     return NextResponse.json({ error: "Access denied." }, { status: 403 });
   const from = req.nextUrl.searchParams.get("from");
   const to = req.nextUrl.searchParams.get("to");
@@ -52,21 +50,16 @@ export async function GET(req: NextRequest) {
     )
     .limit(500);
   const visible = rows.filter(
-    ({ report, project }) =>
-      session.role === "owner_admin" ||
-      (report.status === "draft"
-        ? report.submittedBy === session.userId
-        : (session.role === "project_manager" &&
-            project.projectManagerId === session.userId) ||
-          (session.role === "supervisor" &&
-            report.submittedBy === session.userId)),
+    ({ report, project }) => canViewDailyReport(session, project, report.submittedBy, report.status),
   );
   const availableProjects = await db.select().from(projects);
+  const canCreate = await canAccess(session, 'daily_reports', 'create');
   return NextResponse.json({
     role: session.role,
+    access: await roleAccess(session.role, 'daily_reports'),
     totalProjectCount: availableProjects.length,
     availableProjects: availableProjects
-      .filter((project) => canWriteDailyReport(session, project))
+      .filter((project) => canCreate && canWriteDailyReport(session, project))
       .map((project) => ({
         id: project.id,
         name: project.name,
@@ -84,6 +77,7 @@ export async function GET(req: NextRequest) {
       projectCode: project.projectCode,
       siteLocation: project.siteLocation,
       author,
+      canEdit: canEditDailyReport(session, project, report.submittedBy),
     })),
   });
 }
@@ -95,7 +89,7 @@ export async function POST(req: NextRequest) {
       { error: "Sign in to file a report." },
       { status: 401 },
     );
-  if (!canReadDailyReports(session))
+  if (!await canAccess(session, 'daily_reports', 'create'))
     return NextResponse.json({ error: "Access denied." }, { status: 403 });
   let input: z.infer<typeof reportInput>;
   try {

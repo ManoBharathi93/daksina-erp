@@ -76,6 +76,16 @@ export const dashboardLayouts = pgTable('dashboard_layouts', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const rolePermissions = pgTable('role_permissions', {
+  role: text('role').notNull(),
+  module: text('module').notNull(),
+  canRead: boolean('can_read').notNull().default(false),
+  canCreate: boolean('can_create').notNull().default(false),
+  canUpdate: boolean('can_update').notNull().default(false),
+  updatedBy: uuid('updated_by').references(() => users.id),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, table => [uniqueIndex('role_permissions_role_module').on(table.role, table.module)]);
+
 export const sessions = pgTable(
   'sessions',
   {

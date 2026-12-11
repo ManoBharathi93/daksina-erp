@@ -26,6 +26,7 @@ interface UserProfile {
   employeeCode?: string;
   assignedSite?: string;
   mustChangePassword: boolean;
+  access?: Record<string, { read: boolean; create: boolean; update: boolean }>;
 }
 
 export function AppShell({ children }: AppShellProps) {
@@ -104,7 +105,15 @@ export function AppShell({ children }: AppShellProps) {
 
   const role = user?.role || 'employee';
 
-  const visibleNav = workspaceNavigation.filter(item => item.roles.includes(role) && item.label.toLowerCase().includes(navSearch.toLowerCase()));
+  const canSee = (href: string) => {
+    if (href === '/attendance') return role === 'employee' || !!user?.access?.attendance?.create;
+    if (href === '/attendance/review') return !!user?.access?.attendance?.read;
+    if (href === '/daily-reports') return !!user?.access?.daily_reports?.read;
+    if (href === '/project-tasks') return !!user?.access?.project_tasks?.read;
+    if (href === '/expenses') return !!user?.access?.daily_expenses?.read;
+    return workspaceNavigation.find(item => item.href === href)?.roles.includes(role) || false;
+  };
+  const visibleNav = workspaceNavigation.filter(item => canSee(item.href) && item.label.toLowerCase().includes(navSearch.toLowerCase()));
   const currentPage = currentNavigation(pathname);
   const groups = [...new Set(visibleNav.map(item => item.group))];
   const roleLabels: Record<string, { label: string; color: string }> = {
@@ -129,7 +138,7 @@ export function AppShell({ children }: AppShellProps) {
     })}</section>)}
     {visibleNav.length === 0 && <p className="p-4 text-xs text-zinc-300">No matching pages. Try another name.</p>}
   </nav>;
-  const brand = <Link href={workspaceNavigation.find(item => item.roles.includes(role))?.href || '/guide'} className="workspace-brand"><img src="/branding/logo.svg" alt="" /><div><strong>DAKSINA</strong><span>TECHNO FAB · WORKSPACE</span></div></Link>;
+  const brand = <Link href={workspaceNavigation.find(item => canSee(item.href))?.href || '/guide'} className="workspace-brand"><img src="/branding/logo.svg" alt="" /><div><strong>DAKSINA</strong><span>TECHNO FAB · WORKSPACE</span></div></Link>;
   const footer = <div className="workspace-sidebar-footer"><Link href="/"><Building2 size={15} />Company website</Link><button onClick={() => { setPasswordModalOpen(true); setMobileMenuOpen(false); }}><KeyRound size={15} />Change password</button><button onClick={handleLogout}><LogOut size={15} />Sign out</button></div>;
   return (
     <div className="workspace flex h-dvh overflow-hidden">

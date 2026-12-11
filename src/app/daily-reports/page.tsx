@@ -26,6 +26,7 @@ type Report = {
   projectCode: string;
   siteLocation: string;
   author: string;
+  canEdit: boolean;
 };
 type Project = { id: string; name: string; code: string; site: string };
 type Form = {
@@ -60,6 +61,7 @@ export default function DailyReportsPage() {
   const [reports, setReports] = useState<Report[]>([]),
     [projects, setProjects] = useState<Project[]>([]);
   const [role, setRole] = useState(""),
+    [access, setAccess] = useState({ read: false, create: false, update: false }),
     [totalProjectCount, setTotalProjectCount] = useState(0),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -89,6 +91,7 @@ export default function DailyReportsPage() {
       setReports(data.reports);
       setProjects(data.availableProjects);
       setRole(data.role);
+      setAccess(data.access);
       setTotalProjectCount(data.totalProjectCount ?? 0);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load reports.");
@@ -275,7 +278,7 @@ export default function DailyReportsPage() {
                     <RefreshCw size={15} />
                     Refresh
                   </button>
-                  <button
+                  {access.create && <button
                     className="workspace-button primary"
                     onClick={newReport}
                     disabled={projects.length === 0 || busy}
@@ -283,7 +286,7 @@ export default function DailyReportsPage() {
                   >
                     <Plus size={15} />
                     File report
-                  </button>
+                  </button>}
                 </>
               )}
             </>
@@ -305,7 +308,7 @@ export default function DailyReportsPage() {
         )}
         {mode === "list" ? (
           <>
-            {projects.length === 0 && !busy && !error && role && <div role="status" className="workspace-panel border-amber-200 bg-amber-50 p-5 text-sm"><h2 className="font-semibold text-amber-950">No project available for your daily report</h2>{totalProjectCount === 0 ? <p className="mt-2 text-amber-900">No projects have been created in this portal yet. An administrator needs to add a customer and project first. After that, supervisors can file a report for that project.</p> : <p className="mt-2 text-amber-900">Projects exist, but none are assigned to your project manager account. Ask an administrator to check the project manager assignment.</p>}{role === "owner_admin" && <Link href="/projects" className="workspace-button mt-3">Set up a project</Link>}</div>}
+            {access.create && projects.length === 0 && !busy && !error && role && <div role="status" className="workspace-panel border-amber-200 bg-amber-50 p-5 text-sm"><h2 className="font-semibold text-amber-950">No project available for your daily report</h2>{totalProjectCount === 0 ? <p className="mt-2 text-amber-900">No projects have been created in this portal yet. An administrator needs to add a customer and project first. After that, supervisors can file a report for that project.</p> : <p className="mt-2 text-amber-900">Projects exist, but none are assigned to your project manager account. Ask an administrator to check the project manager assignment.</p>}{role === "owner_admin" && <Link href="/projects" className="workspace-button mt-3">Set up a project</Link>}</div>}
             <div className="workspace-panel p-4">
               <div className="flex flex-wrap items-end gap-3">
                 <label className="text-xs font-semibold">
@@ -372,7 +375,7 @@ export default function DailyReportsPage() {
                         >
                           {report.status}
                         </span>
-                        {(report.status === "draft" || role === "owner_admin") && (
+                        {access.update && report.canEdit && (
                           <button
                             className="workspace-button"
                             onClick={() => edit(report)}
@@ -724,7 +727,7 @@ export default function DailyReportsPage() {
               )}
               {step === 2 && (
                 <div className="space-y-5">
-                  {editing && form.status === "submitted" && role === "owner_admin" && <label className="block text-sm font-semibold">Reason for correction *<textarea required minLength={5} maxLength={500} value={correctionReason} onChange={e => setCorrectionReason(e.target.value)} className="mt-2 block min-h-20 w-full rounded-lg border p-3 font-normal" placeholder="Explain what changed for the audit history" /></label>}
+                  {editing && form.status === "submitted" && <label className="block text-sm font-semibold">Reason for correction *<textarea required minLength={5} maxLength={500} value={correctionReason} onChange={e => setCorrectionReason(e.target.value)} className="mt-2 block min-h-20 w-full rounded-lg border p-3 font-normal" placeholder="Explain what changed for the audit history" /></label>}
                   {(["delays", "safetyNotes", "nextWork"] as const).map(
                     (key) => (
                       <label key={key} className="block text-sm font-semibold">

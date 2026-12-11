@@ -59,7 +59,7 @@ export default function AttendanceReviewPage() {
 
   useEffect(() => {
     fetch('/api/auth/me').then((res) => res.ok ? res.json() : null)
-      .then((data) => setIsAdmin(data?.user?.role === 'owner_admin'))
+      .then((data) => setIsAdmin(Boolean(data?.user?.access?.attendance?.read)))
       .catch(() => setIsAdmin(false));
   }, []);
 

@@ -4,9 +4,10 @@ import { z } from "zod";
 import { db } from "@/db";
 import { dailyProgressReports, projects } from "@/db/schema";
 import { AuthService } from "@/services/auth";
+import { canAccess } from "@/services/role-access";
 import { AuditService } from "@/services/audit";
 import { reportInput } from "@/services/daily-report-validation";
-import { canWriteDailyReport } from "@/services/daily-report-access";
+import { canEditDailyReport } from "@/services/daily-report-access";
 
 export async function PATCH(
   req: NextRequest,
@@ -15,6 +16,8 @@ export async function PATCH(
   const session = await AuthService.getSession();
   if (!session)
     return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  if (!await canAccess(session, 'daily_reports', 'update'))
+    return NextResponse.json({ error: 'Daily report update access required.' }, { status: 403 });
   const { id } = await params;
   if (!z.uuid().safeParse(id).success)
     return NextResponse.json({ error: "Invalid report." }, { status: 400 });
@@ -27,12 +30,10 @@ export async function PATCH(
   if (!row)
     return NextResponse.json({ error: "Report not found." }, { status: 404 });
   if (
-    (row.report.status !== "draft" && session.role !== "owner_admin") ||
-    (row.report.submittedBy !== session.userId && session.role !== "owner_admin") ||
-    !canWriteDailyReport(session, row.project)
+    !canEditDailyReport(session, row.project, row.report.submittedBy)
   )
     return NextResponse.json(
-      { error: "Only an administrator can correct a submitted report." },
+      { error: "You cannot update this project's report." },
       { status: 403 },
     );
   let input: z.infer<typeof reportInput>;

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { db } from '@/db';
 import { projectTasks } from '@/db/schema';
 import { AuthService } from '@/services/auth';
+import { canAccess } from '@/services/role-access';
 import { AuditService } from '@/services/audit';
 import { canManageProjectTask, taskWithProject, validAssignee } from '@/services/project-task-access';
 import { updateTaskInput } from '@/services/project-task-validation';
@@ -14,6 +15,7 @@ type Context = { params: Promise<{ id: string }> };
 export async function PATCH(req: NextRequest, { params }: Context) {
   const session = await AuthService.getSession();
   if (!session) return NextResponse.json({ error: 'Sign in first.' }, { status: 401 });
+  if (!await canAccess(session, 'project_tasks', 'update')) return NextResponse.json({ error: 'Task update access required.' }, { status: 403 });
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) return NextResponse.json({ error: 'Invalid task.' }, { status: 400 });
   const row = await taskWithProject(id);

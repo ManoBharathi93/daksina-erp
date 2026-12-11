@@ -6,6 +6,7 @@ import { AuthService } from '@/services/auth';
 import { AuditService } from '@/services/audit';
 import { RetentionService } from '@/services/retention';
 import { Decimal } from 'decimal.js';
+import { canAccess } from '@/services/role-access';
 
 export async function POST(
   req: NextRequest,
@@ -17,7 +18,7 @@ export async function POST(
       return NextResponse.json({ error: 'Unauthorized: Session required.' }, { status: 401 });
     }
 
-    if (!AuthService.hasPermission(session.role, 'manage_projects') && !AuthService.hasPermission(session.role, 'approve_expenses')) {
+    if (!(await canAccess(session, 'daily_expenses', 'create'))) {
       return NextResponse.json({ error: 'Forbidden: Insufficient privileges.' }, { status: 403 });
     }
 
@@ -45,6 +46,8 @@ export async function POST(
     if (!project) {
       return NextResponse.json({ error: 'Project not found.' }, { status: 404 });
     }
+    if (session.role === 'project_manager' && project.projectManagerId !== session.userId)
+      return NextResponse.json({ error: 'Project unavailable.' }, { status: 403 });
 
     const taxableDec = new Decimal(taxableAmount || 0);
     const taxDec = new Decimal(taxAmount || 0);
@@ -56,7 +59,7 @@ export async function POST(
     }
     const totalDec = taxableDec.plus(taxDec);
 
-    const expenseStatus = status || 'approved';
+    const expenseStatus = session.role === 'owner_admin' ? (status || 'approved') : 'pending_approval';
     const retentionDate = RetentionService.calculateRetentionDate(8);
 
     const [expense] = await db

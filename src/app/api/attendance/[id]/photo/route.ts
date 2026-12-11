@@ -4,6 +4,7 @@ import { db } from '@/db';
 import { attendanceRecords } from '@/db/schema';
 import { AuthService } from '@/services/auth';
 import { getStorageProvider } from '@/services/storage';
+import { canAccess } from '@/services/role-access';
 
 export async function GET(
   _request: NextRequest,
@@ -11,8 +12,8 @@ export async function GET(
 ) {
   const session = await AuthService.getSession();
   if (!session) return NextResponse.json({ error: 'Sign in first.' }, { status: 401 });
-  if (session.role !== 'owner_admin') {
-    return NextResponse.json({ error: 'Only administrators can view attendance photos.' }, { status: 403 });
+  if (!await canAccess(session, 'attendance', 'read')) {
+    return NextResponse.json({ error: 'Attendance read access required.' }, { status: 403 });
   }
 
   const { id } = await params;

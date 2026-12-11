@@ -136,12 +136,8 @@ export default function AttendancePage() {
       .then((data) => {
         if (data && data.user) {
           setCurrentUser(data.user);
-          if (
-            data.user.role === 'supervisor' ||
-            data.user.role === 'owner_admin' ||
-            data.user.role === 'hr_manager'
-          ) {
-            fetch('/api/employees')
+          if (data.user.role !== 'employee' && data.user.access?.attendance?.create) {
+            fetch('/api/attendance/eligible-employees')
               .then((eRes) => (eRes.ok ? eRes.json() : null))
               .then((eData) => {
                 if (eData && eData.employees) {
@@ -209,10 +205,7 @@ export default function AttendancePage() {
       return;
     }
 
-    const isSupervisorOrAdmin =
-      currentUser?.role === 'supervisor' ||
-      currentUser?.role === 'owner_admin' ||
-      currentUser?.role === 'hr_manager';
+    const isSupervisorOrAdmin = currentUser?.role !== 'employee' && currentUser?.access?.attendance?.create;
 
     if (isSupervisorOrAdmin && !selectedEmployeeId) {
       setResultMessage({
@@ -335,9 +328,7 @@ export default function AttendancePage() {
 
           <form onSubmit={handleMarkAttendance} className="space-y-6">
             {/* Supervisor Employee Selector for Wage Workers */}
-            {(currentUser?.role === 'supervisor' ||
-              currentUser?.role === 'owner_admin' ||
-              currentUser?.role === 'hr_manager') && (
+            {(currentUser?.role !== 'employee' && currentUser?.access?.attendance?.create) && (
               <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-4 shadow-sm">
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-xs font-bold uppercase tracking-wider text-[#424143]">

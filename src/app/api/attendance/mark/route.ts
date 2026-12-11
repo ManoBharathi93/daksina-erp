@@ -9,6 +9,7 @@ import { getStorageProvider, validateUploadedFile } from '@/services/storage';
 import { ExifService } from '@/services/exif-service';
 import { AuditService } from '@/services/audit';
 import { attendanceReviewDecision } from '@/services/attendance-policy';
+import { canAccess } from '@/services/role-access';
 
 export async function POST(req: NextRequest) {
   try {
@@ -16,7 +17,7 @@ export async function POST(req: NextRequest) {
     if (!session) {
       return NextResponse.json({ error: 'Unauthorized: Session required.' }, { status: 401 });
     }
-    if (!AuthService.hasPermission(session.role, 'mark_attendance')) {
+    if (session.role !== 'employee' && !await canAccess(session, 'attendance', 'create')) {
       return NextResponse.json({ error: 'Forbidden: Attendance access is not permitted.' }, { status: 403 });
     }
 
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest) {
     // Determine target employee: frontline employees can ONLY mark for themselves
     let employeeId = session.employeeId;
     let requestedEmployeeId: string | null = null;
-    if (session.role === 'owner_admin' || session.role === 'supervisor' || session.role === 'hr_manager') {
+    if (session.role !== 'employee' && session.role !== 'customer_client' && await canAccess(session, 'attendance', 'create')) {
       const requestedEmpId = formData.get('employeeId') as string;
       if (requestedEmpId) {
         requestedEmployeeId = requestedEmpId;

@@ -6,8 +6,9 @@ import { z } from "zod";
 import { db } from "@/db";
 import { dailyProgressReports, projects } from "@/db/schema";
 import { AuthService } from "@/services/auth";
+import { canAccess } from "@/services/role-access";
 import { getStorageProvider } from "@/services/storage";
-import { canWriteDailyReport } from "@/services/daily-report-access";
+import { canEditDailyReport, canViewDailyReport } from "@/services/daily-report-access";
 import { AuditService } from "@/services/audit";
 
 const stageSchema = z.enum(["before", "during", "completed"]);
@@ -31,17 +32,17 @@ export async function POST(
   const session = await AuthService.getSession();
   if (!session)
     return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  if (!await canAccess(session, 'daily_reports', 'update'))
+    return NextResponse.json({ error: 'Daily report update access required.' }, { status: 403 });
   const { id } = await params;
   const row = await findReport(id);
   if (!row)
     return NextResponse.json({ error: "Report not found." }, { status: 404 });
   if (
-    (row.report.status !== "draft" && session.role !== "owner_admin") ||
-    (row.report.submittedBy !== session.userId && session.role !== "owner_admin") ||
-    !canWriteDailyReport(session, row.project)
+    !canEditDailyReport(session, row.project, row.report.submittedBy)
   )
     return NextResponse.json(
-      { error: "Only an administrator can correct photos on a submitted report." },
+      { error: "You cannot update this project's report photos." },
       { status: 403 },
     );
   const form = await req.formData();
@@ -110,19 +111,13 @@ export async function GET(
   const session = await AuthService.getSession();
   if (!session)
     return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  if (!await canAccess(session, 'daily_reports', 'read'))
+    return NextResponse.json({ error: 'Daily report read access required.' }, { status: 403 });
   const { id } = await params;
   const row = await findReport(id);
   if (!row)
     return NextResponse.json({ error: "Report not found." }, { status: 404 });
-  if (
-    !(
-      session.role === "owner_admin" ||
-      row.report.submittedBy === session.userId ||
-      (row.report.status === "submitted" &&
-        session.role === "project_manager" &&
-        canWriteDailyReport(session, row.project))
-    )
-  )
+  if (!canViewDailyReport(session, row.project, row.report.submittedBy, row.report.status))
     return NextResponse.json({ error: "Access denied." }, { status: 403 });
   const stage = stageSchema.safeParse(req.nextUrl.searchParams.get("stage"));
   const photo = stage.success

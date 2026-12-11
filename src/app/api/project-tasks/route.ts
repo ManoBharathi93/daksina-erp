@@ -3,8 +3,10 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
 import { employees, projectTasks, projects } from '@/db/schema';
 import { AuthService } from '@/services/auth';
+import { canAccess } from '@/services/role-access';
 import { AuditService } from '@/services/audit';
-import { canReadDailyReports, canWriteDailyReport } from '@/services/daily-report-access';
+import { canWriteDailyReport } from '@/services/daily-report-access';
+import { roleAccess } from '@/services/role-access';
 import { validAssignee } from '@/services/project-task-access';
 import { createTaskInput, taskStatus } from '@/services/project-task-validation';
 import { reportDateSchema } from '@/services/daily-report-validation';
@@ -13,7 +15,7 @@ import { z } from 'zod';
 export async function GET(req: NextRequest) {
   const session = await AuthService.getSession();
   if (!session) return NextResponse.json({ error: 'Sign in first.' }, { status: 401 });
-  if (!canReadDailyReports(session)) return NextResponse.json({ error: 'Access denied.' }, { status: 403 });
+  if (!await canAccess(session, 'project_tasks', 'read')) return NextResponse.json({ error: 'Access denied.' }, { status: 403 });
   const date = req.nextUrl.searchParams.get('date');
   const projectId = req.nextUrl.searchParams.get('projectId');
   const status = req.nextUrl.searchParams.get('status');
@@ -32,6 +34,7 @@ export async function GET(req: NextRequest) {
     .from(employees).where(eq(employees.employmentStatus, 'active'));
   return NextResponse.json({
     role: session.role,
+    access: await roleAccess(session.role, 'project_tasks'),
     projects: availableProjects.map(p => ({ id: p.id, code: p.projectCode, name: p.name, site: p.siteLocation })),
     employees: allEmployees.filter(e => !e.assignedProjectId || projectIds.has(e.assignedProjectId)).map(e => ({ ...e, name: `${e.firstName} ${e.lastName}`.trim() })),
     tasks: rows.filter(row => projectIds.has(row.project.id)).map(({ task, project, employee }) => ({
@@ -46,7 +49,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const session = await AuthService.getSession();
   if (!session) return NextResponse.json({ error: 'Sign in first.' }, { status: 401 });
-  if (!canReadDailyReports(session)) return NextResponse.json({ error: 'Access denied.' }, { status: 403 });
+  if (!await canAccess(session, 'project_tasks', 'create')) return NextResponse.json({ error: 'Access denied.' }, { status: 403 });
   const parsed = createTaskInput.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'Check the project, employee, date and task details.' }, { status: 400 });
   const input = parsed.data;

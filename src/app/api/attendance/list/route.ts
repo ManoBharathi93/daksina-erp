@@ -3,6 +3,7 @@ import { db } from '@/db';
 import { attendanceRecords, employees } from '@/db/schema';
 import { eq, desc, and } from 'drizzle-orm';
 import { AuthService } from '@/services/auth';
+import { canAccess } from '@/services/role-access';
 
 export async function GET(req: NextRequest) {
   try {
@@ -34,7 +35,7 @@ export async function GET(req: NextRequest) {
       .$dynamic();
 
     // Frontline employees can ONLY view their own records
-    if (!AuthService.hasPermission(session.role, 'review_attendance')) {
+    if (!await canAccess(session, 'attendance', 'read')) {
       if (!session.employeeId) {
         return NextResponse.json({ error: 'Forbidden: Attendance records are restricted.' }, { status: 403 });
       }
