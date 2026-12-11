@@ -11,8 +11,11 @@ import {
   ArrowRight,
   Info,
   Calendar,
+  Search,
   X,
 } from 'lucide-react';
+
+type AttendanceEmployee = { id: string; employeeCode: string; firstName: string; lastName: string; designation: string };
 
 export default function AttendancePage() {
   const [checkType, setCheckType] = useState<'in' | 'out'>('in');
@@ -23,8 +26,12 @@ export default function AttendancePage() {
   const [recentRecords, setRecentRecords] = useState<any[]>([]);
   const [currentTime, setCurrentTime] = useState<string>('');
   const [currentUser, setCurrentUser] = useState<any>(null);
-  const [employeesList, setEmployeesList] = useState<any[]>([]);
+  const [employeesList, setEmployeesList] = useState<AttendanceEmployee[]>([]);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
+  const [employeeSearch, setEmployeeSearch] = useState('');
+  const [employeePickerOpen, setEmployeePickerOpen] = useState(false);
+  const [employeesLoading, setEmployeesLoading] = useState(false);
+  const [employeesError, setEmployeesError] = useState('');
   const [cameraOpen, setCameraOpen] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -137,13 +144,17 @@ export default function AttendancePage() {
         if (data && data.user) {
           setCurrentUser(data.user);
           if (data.user.role !== 'employee' && data.user.access?.attendance?.create) {
+            setEmployeesLoading(true);
             fetch('/api/attendance/eligible-employees')
-              .then((eRes) => (eRes.ok ? eRes.json() : null))
+              .then((eRes) => {
+                if (!eRes.ok) throw new Error('Could not load eligible employees. Refresh the page to try again.');
+                return eRes.json();
+              })
               .then((eData) => {
-                if (eData && eData.employees) {
-                  setEmployeesList(eData.employees);
-                }
-              });
+                setEmployeesList(eData.employees || []);
+              })
+              .catch((error) => setEmployeesError(error instanceof Error ? error.message : 'Could not load employees.'))
+              .finally(() => setEmployeesLoading(false));
           }
         }
       });
@@ -210,7 +221,7 @@ export default function AttendancePage() {
     if (isSupervisorOrAdmin && !selectedEmployeeId) {
       setResultMessage({
         type: 'error',
-        text: 'Please select a worker / fabricator from the dropdown before marking attendance.',
+        text: 'Search for and select an employee before marking attendance.',
       });
       return;
     }
@@ -253,6 +264,14 @@ export default function AttendancePage() {
       setSubmitting(false);
     }
   };
+
+  const matchingEmployees = employeesList.filter((employee) => {
+    const query = employeeSearch.trim().toLocaleLowerCase();
+    if (!query || selectedEmployeeId) return true;
+    const details = `${employee.employeeCode} ${employee.firstName} ${employee.lastName}`.toLocaleLowerCase();
+    return query.split(/\s+/).every((part) => details.includes(part));
+  }).sort((a, b) => `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`));
+  const selectedEmployee = employeesList.find((employee) => employee.id === selectedEmployeeId);
 
   return (
     <AppShell>
@@ -331,25 +350,56 @@ export default function AttendancePage() {
             {(currentUser?.role !== 'employee' && currentUser?.access?.attendance?.create) && (
               <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-4 shadow-sm">
                 <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-[#424143]">
-                    Select employee
+                  <label htmlFor="attendance-employee-search" className="text-xs font-bold uppercase tracking-wider text-[#424143]">
+                    Find employee
                   </label>
                   <span className="rounded bg-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-900">
                     Team attendance
                   </span>
                 </div>
-                <select
-                  value={selectedEmployeeId}
-                  onChange={(e) => setSelectedEmployeeId(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-300 bg-white py-2.5 px-3 text-sm font-semibold text-zinc-800 focus:border-[#BC2229] focus:outline-none focus:ring-1 focus:ring-[#BC2229]"
-                >
-                  <option value="">-- Choose Wage Worker for Attendance Entry --</option>
-                  {employeesList.map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.employeeCode} — {emp.firstName} {emp.lastName} ({emp.designation})
-                    </option>
-                  ))}
-                </select>
+                <div onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setEmployeePickerOpen(false);
+                }}>
+                  <div className="relative">
+                    <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                    <input
+                      id="attendance-employee-search"
+                      type="search"
+                      autoComplete="off"
+                      value={employeeSearch}
+                      onFocus={() => setEmployeePickerOpen(true)}
+                      onChange={(event) => {
+                        setEmployeeSearch(event.target.value);
+                        setSelectedEmployeeId('');
+                        setEmployeePickerOpen(true);
+                      }}
+                      placeholder="Search by name or employee code"
+                      className="w-full rounded-lg border border-zinc-300 bg-white py-2.5 pl-10 pr-3 text-sm font-semibold text-zinc-800 focus:border-[#BC2229] focus:outline-none focus:ring-2 focus:ring-[#BC2229]/30"
+                    />
+                  </div>
+                  {employeePickerOpen && !selectedEmployeeId && (
+                    <div className="mt-2 max-h-64 overflow-y-auto rounded-lg border border-zinc-200 bg-white shadow-sm" aria-label="Matching employees">
+                      {employeesLoading ? <p className="p-3 text-sm text-zinc-600">Loading employees…</p>
+                        : employeesError ? <p role="alert" className="p-3 text-sm text-red-700">{employeesError}</p>
+                        : matchingEmployees.length === 0 ? <p className="p-3 text-sm text-zinc-600">No active employee matches that name or code.</p>
+                        : <>
+                          {matchingEmployees.slice(0, 8).map((employee) => (
+                            <button key={employee.id} type="button" className="block w-full border-b border-zinc-100 px-3 py-2.5 text-left text-sm hover:bg-amber-50 focus:bg-amber-50 focus:outline-none last:border-b-0" onClick={() => {
+                              setSelectedEmployeeId(employee.id);
+                              setEmployeeSearch(`${employee.employeeCode} — ${employee.firstName} ${employee.lastName}`);
+                              setEmployeePickerOpen(false);
+                              setResultMessage(null);
+                            }}>
+                              <span className="font-semibold text-zinc-900">{employee.firstName} {employee.lastName}</span>
+                              <span className="ml-2 text-zinc-600">{employee.employeeCode}{employee.designation ? ` · ${employee.designation}` : ''}</span>
+                            </button>
+                          ))}
+                          {matchingEmployees.length > 8 && <p className="p-2 text-center text-xs text-zinc-600">Showing 8 of {matchingEmployees.length}. Type more to narrow the list.</p>}
+                        </>}
+                    </div>
+                  )}
+                </div>
+                {selectedEmployee && <p role="status" className="mt-2 text-xs font-semibold text-emerald-800">Selected: {selectedEmployee.firstName} {selectedEmployee.lastName} ({selectedEmployee.employeeCode})</p>}
                 <p className="mt-2 text-[11px] text-zinc-600">
                   Daily wage workers do not need personal logins. The supervisor captures a live photo and logs the entry directly.
                 </p>
