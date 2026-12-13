@@ -36,6 +36,8 @@ export async function GET(
     if (!emp) {
       return NextResponse.json({ error: 'Employee not found.' }, { status: 404 });
     }
+    if (session.role === 'project_manager' && !await canManageEmployeeFile(session, emp))
+      return NextResponse.json({ error: 'Employee not found.' }, { status: 404 });
 
     const canManageFile = await canManageEmployeeFile(session, emp);
     // Role-based field filtering: Bank details & salary structures hidden from ordinary supervisors

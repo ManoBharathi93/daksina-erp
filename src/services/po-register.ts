@@ -3,6 +3,7 @@ import { and, desc, gte, inArray, lt } from 'drizzle-orm';
 import { db } from '@/db';
 import { customerPoAdditions, customerPurchaseOrders, customers, projects } from '@/db/schema';
 import type { UserSession } from './auth';
+import { canAccessProject } from './daily-report-access';
 
 export const poRoles = new Set(['owner_admin', 'accountant', 'project_manager']);
 export const poStatuses = new Set(['active', 'pending', 'completed', 'cancelled']);
@@ -35,7 +36,7 @@ export async function getPoRegister(session: UserSession, month: string, custome
     db.select({ id: projects.id, name: projects.name, code: projects.projectCode, siteLocation: projects.siteLocation, customerId: projects.customerId, managerId: projects.projectManagerId }).from(projects).orderBy(projects.name),
     db.select().from(customerPurchaseOrders).where(and(gte(customerPurchaseOrders.poDate, start), lt(customerPurchaseOrders.poDate, end))).orderBy(desc(customerPurchaseOrders.poDate), desc(customerPurchaseOrders.createdAt)),
   ]);
-  const allowedProjects = session.role === 'project_manager' ? allProjects.filter(p => p.managerId === session.userId) : allProjects;
+  const allowedProjects = allProjects.filter(p => canAccessProject(session, { projectManagerId: p.managerId, siteLocation: p.siteLocation }));
   const allowedIds = new Set(allowedProjects.map(p => p.id));
   const visible = orders.filter(o => allowedIds.has(o.projectId));
   const additions = visible.length ? await db.select().from(customerPoAdditions).where(inArray(customerPoAdditions.poId, visible.map(o => o.id))).orderBy(desc(customerPoAdditions.additionDate), desc(customerPoAdditions.createdAt)) : [];

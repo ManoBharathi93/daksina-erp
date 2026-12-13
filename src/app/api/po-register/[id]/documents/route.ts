@@ -5,6 +5,7 @@ import { customerPoAdditions, customerPurchaseOrders, projects } from '@/db/sche
 import { AuthService } from '@/services/auth';
 import { poRoles } from '@/services/po-register';
 import { getStorageProvider } from '@/services/storage';
+import { canAccessProject } from '@/services/daily-report-access';
 
 export const runtime = 'nodejs';
 
@@ -17,8 +18,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const [po] = await db.select().from(customerPurchaseOrders).where(eq(customerPurchaseOrders.id, id)).limit(1);
   if (!po) return NextResponse.json({ error: 'PO not found.' }, { status: 404 });
   if (session.role === 'project_manager') {
-    const [project] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, po.projectId), eq(projects.projectManagerId, session.userId))).limit(1);
-    if (!project) return NextResponse.json({ error: 'Access denied.' }, { status: 403 });
+    const [project] = await db.select().from(projects).where(eq(projects.id, po.projectId)).limit(1);
+    if (!project || !canAccessProject(session, project)) return NextResponse.json({ error: 'Access denied.' }, { status: 403 });
   }
   let key = po.documentKey;
   const additionId = req.nextUrl.searchParams.get('addition');

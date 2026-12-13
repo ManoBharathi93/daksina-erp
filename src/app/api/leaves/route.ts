@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
-import { leaveRequests, leaveTypes, leaveAllocations, employees } from '@/db/schema';
-import { eq, desc, and, or, lte, gte } from 'drizzle-orm';
+import { leaveRequests, leaveTypes, leaveAllocations, employees, projects } from '@/db/schema';
+import { eq, desc, and, or, lte, gte, inArray, isNull } from 'drizzle-orm';
 import { AuthService } from '@/services/auth';
 import { AuditService } from '@/services/audit';
 import { RetentionService } from '@/services/retention';
 import { Decimal } from 'decimal.js';
+import { canAccessProject } from '@/services/daily-report-access';
 
 export async function GET() {
   try {
@@ -39,7 +40,11 @@ export async function GET() {
       .$dynamic();
 
     // Frontline employee can only see their own requests
-    if (!AuthService.hasPermission(session.role, 'approve_leave')) {
+    if (session.role === 'project_manager') {
+      const visible = (await db.select().from(projects)).filter(p => canAccessProject(session, p));
+      if (!visible.length) return NextResponse.json({ requests: [], leaveTypes: allTypes, allocations: [] });
+      query = query.where(or(inArray(employees.assignedProjectId, visible.map(p => p.id)), and(isNull(employees.assignedProjectId), inArray(employees.assignedSite, [...new Set(visible.map(p => p.siteLocation))]))));
+    } else if (!AuthService.hasPermission(session.role, 'approve_leave')) {
       if (!session.employeeId) {
         return NextResponse.json({ error: 'Forbidden: Leave records are restricted.' }, { status: 403 });
       }
@@ -75,7 +80,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { leaveTypeId, startDate, endDate, isHalfDay, halfDaySession, reason } = body;
+    const { leaveTypeId, customType, startDate, endDate, isHalfDay, halfDaySession, reason } = body;
 
     if (!leaveTypeId || !startDate || !endDate || !reason) {
       return NextResponse.json(
@@ -83,6 +88,11 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+    const [selectedType] = await db.select().from(leaveTypes).where(and(eq(leaveTypes.id, leaveTypeId), eq(leaveTypes.isActive, true))).limit(1);
+    if (!selectedType) return NextResponse.json({ error: 'Choose an available leave type.' }, { status: 400 });
+    const cleanCustomType = typeof customType === 'string' ? customType.trim() : '';
+    if (selectedType.code === 'CUSTOM' && (cleanCustomType.length < 2 || cleanCustomType.length > 100))
+      return NextResponse.json({ error: 'Enter a custom leave type (2–100 characters).' }, { status: 400 });
 
     const employeeId = session.employeeId;
     if (!employeeId) {
@@ -133,6 +143,7 @@ export async function POST(req: NextRequest) {
       .values({
         employeeId,
         leaveTypeId,
+        customType: selectedType.code === 'CUSTOM' ? cleanCustomType : null,
         startDate,
         endDate,
         isHalfDay: !!isHalfDay,

@@ -17,6 +17,7 @@ import { eq, desc, inArray } from 'drizzle-orm';
 import { AuthService } from '@/services/auth';
 import { FinancialCalculatorService } from '@/services/financial-calculator';
 import { AuditService } from '@/services/audit';
+import { canAccessProject } from '@/services/daily-report-access';
 
 export async function GET(
   req: NextRequest,
@@ -48,6 +49,8 @@ export async function GET(
     if (!project) {
       return NextResponse.json({ error: 'Project not found.' }, { status: 404 });
     }
+    if (session.role === 'project_manager' && !canAccessProject(session, project.project))
+      return NextResponse.json({ error: 'Project not found.' }, { status: 404 });
 
     const progressUpdates = await db.select({
       update: projectProgressUpdates,
@@ -209,6 +212,10 @@ export async function PATCH(
     }
     const { id: projectId } = await params;
     const { progressPercent, summary, milestone, updateDate, status } = await req.json();
+    if (session.role === 'project_manager') {
+      const [assignedProject] = await db.select().from(projects).where(eq(projects.id, projectId)).limit(1);
+      if (!assignedProject || !canAccessProject(session, assignedProject)) return NextResponse.json({ error: 'Project unavailable.' }, { status: 403 });
+    }
     const progress = Number(progressPercent);
     if (!Number.isFinite(progress) || progress < 0 || progress > 100 || !summary?.trim()) {
       return NextResponse.json({ error: 'Progress must be between 0 and 100 and a summary is required.' }, { status: 400 });

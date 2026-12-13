@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { customerPurchaseOrders, customers, projects } from '@/db/schema';
 import { AuthService } from '@/services/auth';
@@ -8,6 +8,7 @@ import { getStorageProvider } from '@/services/storage';
 import { storePoPdf } from '@/services/po-files';
 import { calculatePo, poRoles, poStatuses } from '@/services/po-register';
 import { requiredText, validDate } from '@/services/operations';
+import { canAccessProject } from '@/services/daily-report-access';
 
 export const runtime = 'nodejs';
 
@@ -22,8 +23,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const [record] = await db.select().from(customerPurchaseOrders).where(eq(customerPurchaseOrders.id, id)).limit(1);
     if (!record) return NextResponse.json({ error: 'PO not found.' }, { status: 404 });
     if (session.role === 'project_manager') {
-      const [project] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, record.projectId), eq(projects.projectManagerId, session.userId))).limit(1);
-      if (!project) return NextResponse.json({ error: 'Access denied.' }, { status: 403 });
+      const [project] = await db.select().from(projects).where(eq(projects.id, record.projectId)).limit(1);
+      if (!project || !canAccessProject(session, project)) return NextResponse.json({ error: 'Access denied.' }, { status: 403 });
     }
     const poNumber = requiredText(body.get('poNumber'), 'PO number', 100).toUpperCase();
     const poDate = validDate(body.get('poDate'), 'PO date');
@@ -32,7 +33,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const [customer] = await db.select({ id: customers.id }).from(customers).where(eq(customers.id, customerId)).limit(1);
     const [newProject] = await db.select({ customerId: projects.customerId, managerId: projects.projectManagerId, siteLocation: projects.siteLocation }).from(projects).where(eq(projects.id, projectId)).limit(1);
     if (!customer || !newProject || newProject.customerId !== customer.id) throw new Error('Choose a project belonging to the selected customer.');
-    if (session.role === 'project_manager' && newProject.managerId !== session.userId) return NextResponse.json({ error: 'Choose a project assigned to you.' }, { status: 403 });
+    if (!canAccessProject(session, { projectManagerId: newProject.managerId, siteLocation: newProject.siteLocation })) return NextResponse.json({ error: 'Choose a project assigned to you.' }, { status: 403 });
     const status = requiredText(body.get('status'), 'Status', 20);
     if (!poStatuses.has(status)) throw new Error('Invalid PO status.');
     const workDescription = requiredText(body.get('workDescription'), 'Work description', 1000);

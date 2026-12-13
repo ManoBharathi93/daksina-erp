@@ -7,6 +7,11 @@ import { AuditService } from '@/services/audit';
 import { RetentionService } from '@/services/retention';
 import { Decimal } from 'decimal.js';
 import { canAccess } from '@/services/role-access';
+import { canAccessProject } from '@/services/daily-report-access';
+import crypto from 'crypto';
+import { getStorageProvider, validateUploadedFile } from '@/services/storage';
+
+export const runtime = 'nodejs';
 
 export async function POST(
   req: NextRequest,
@@ -23,7 +28,9 @@ export async function POST(
     }
 
     const { id: projectId } = await params;
-    const body = await req.json();
+    const isJson = req.headers.get('content-type')?.includes('application/json');
+    const form = isJson ? null : await req.formData();
+    const body = isJson ? await req.json() : JSON.parse(String(form?.get('expense') || '{}'));
     const {
       expenseDate,
       category,
@@ -46,7 +53,7 @@ export async function POST(
     if (!project) {
       return NextResponse.json({ error: 'Project not found.' }, { status: 404 });
     }
-    if (session.role === 'project_manager' && project.projectManagerId !== session.userId)
+    if (session.role === 'project_manager' && !canAccessProject(session, project))
       return NextResponse.json({ error: 'Project unavailable.' }, { status: 403 });
 
     const taxableDec = new Decimal(taxableAmount || 0);
@@ -62,7 +69,17 @@ export async function POST(
     const expenseStatus = session.role === 'owner_admin' ? (status || 'approved') : 'pending_approval';
     const retentionDate = RetentionService.calculateRetentionDate(8);
 
-    const [expense] = await db
+    let receiptStorageKey: string | null = null;
+    const bill = form?.get('bill');
+    if (bill instanceof File && bill.size) {
+      const buffer = Buffer.from(await bill.arrayBuffer());
+      const checked = validateUploadedFile(buffer, bill.type, bill.name);
+      if (!checked.valid || !checked.detectedMime?.startsWith('image/')) return NextResponse.json({ error: 'Upload a JPG, PNG or WebP bill image.' }, { status: 400 });
+      receiptStorageKey = `expense-bills/${expenseDate.slice(0, 4)}/${crypto.randomUUID()}`;
+      await getStorageProvider().saveFile(receiptStorageKey, buffer, checked.detectedMime);
+    }
+    let expense;
+    try { [expense] = await db
       .insert(projectExpenses)
       .values({
         projectId,
@@ -74,12 +91,17 @@ export async function POST(
         taxableAmount: taxableDec.toFixed(2),
         taxAmount: taxDec.toFixed(2),
         totalAmount: totalDec.toFixed(2),
+        receiptStorageKey,
         status: expenseStatus,
         approvedBy: expenseStatus === 'approved' ? session.userId : null,
         approvedAt: expenseStatus === 'approved' ? new Date() : null,
         retentionUntil: retentionDate,
       })
       .returning();
+    } catch (error) {
+      if (receiptStorageKey) await getStorageProvider().deleteFile(receiptStorageKey).catch(() => undefined);
+      throw error;
+    }
 
     await AuditService.log({
       actorId: session.userId,

@@ -71,6 +71,10 @@ export async function POST(req: NextRequest) {
     if (!emp) {
       return NextResponse.json({ error: 'Employee not found.' }, { status: 404 });
     }
+    if (session.role === 'project_manager') {
+      const { canAccessEmployee } = await import('@/services/project-scope');
+      if (!await canAccessEmployee(session, emp)) return NextResponse.json({ error: 'Employee unavailable.' }, { status: 403 });
+    }
 
     const serverNow = new Date();
     const attendanceDate = clientDate || serverNow.toISOString().split('T')[0];

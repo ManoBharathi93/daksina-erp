@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
-import { attendanceRecords } from '@/db/schema';
+import { attendanceRecords, employees } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { AuthService } from '@/services/auth';
 import { AuditService } from '@/services/audit';
 import { canAccess } from '@/services/role-access';
+import { canAccessEmployee } from '@/services/project-scope';
 
 export async function POST(req: NextRequest) {
   try {
@@ -45,6 +46,10 @@ export async function POST(req: NextRequest) {
 
     if (!existing) {
       return NextResponse.json({ error: 'Attendance record not found.' }, { status: 404 });
+    }
+    if (session.role === 'project_manager') {
+      const [target] = await db.select({ assignedSite: employees.assignedSite, assignedProjectId: employees.assignedProjectId }).from(employees).where(eq(employees.id, existing.employeeId)).limit(1);
+      if (!target || !await canAccessEmployee(session, target)) return NextResponse.json({ error: 'Attendance record not found.' }, { status: 404 });
     }
 
     const now = new Date();

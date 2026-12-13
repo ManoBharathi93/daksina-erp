@@ -6,6 +6,7 @@ import { AuthService } from '@/services/auth';
 import { AuditService } from '@/services/audit';
 import { RetentionService } from '@/services/retention';
 import { FinancialCalculatorService } from '@/services/financial-calculator';
+import { canAccessProject } from '@/services/daily-report-access';
 
 export async function GET() {
   try {
@@ -52,6 +53,9 @@ export async function GET() {
           projectManager,
         })),
       });
+    }
+    if (session.role === 'project_manager') {
+      targetProjects = allProjects.filter(({ project }) => canAccessProject(session, project));
     }
     if (!AuthService.hasPermission(session.role, 'manage_projects') && !AuthService.hasPermission(session.role, 'approve_expenses')) {
       return NextResponse.json({ error: 'Forbidden: Insufficient privileges.' }, { status: 403 });
@@ -129,7 +133,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized: Session required.' }, { status: 401 });
     }
 
-    if (!AuthService.hasPermission(session.role, 'manage_projects')) {
+    if (session.role !== 'owner_admin') {
       return NextResponse.json({ error: 'Forbidden: Insufficient privileges.' }, { status: 403 });
     }
 

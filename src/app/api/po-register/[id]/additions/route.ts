@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { customerPoAdditions, customerPurchaseOrders, projects } from '@/db/schema';
 import { AuthService } from '@/services/auth';
@@ -8,6 +8,7 @@ import { getStorageProvider } from '@/services/storage';
 import { storePoPdf } from '@/services/po-files';
 import { parsePoAmount, poRoles } from '@/services/po-register';
 import { requiredText, validDate } from '@/services/operations';
+import { canAccessProject } from '@/services/daily-report-access';
 
 export const runtime = 'nodejs';
 
@@ -22,8 +23,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!po) return NextResponse.json({ error: 'PO not found.' }, { status: 404 });
     if (po.status === 'cancelled') throw new Error('Cancelled POs cannot receive additions.');
     if (session.role === 'project_manager') {
-      const [project] = await db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, po.projectId), eq(projects.projectManagerId, session.userId))).limit(1);
-      if (!project) return NextResponse.json({ error: 'Access denied.' }, { status: 403 });
+      const [project] = await db.select().from(projects).where(eq(projects.id, po.projectId)).limit(1);
+      if (!project || !canAccessProject(session, project)) return NextResponse.json({ error: 'Access denied.' }, { status: 403 });
     }
     const form = await req.formData();
     const additionDate = validDate(form.get('additionDate'), 'Additional PO date');

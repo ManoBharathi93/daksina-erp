@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
-import { attendanceRecords, employees } from '@/db/schema';
-import { eq, desc, and } from 'drizzle-orm';
+import { attendanceRecords, employees, projects } from '@/db/schema';
+import { eq, desc, and, inArray, or, isNull } from 'drizzle-orm';
 import { AuthService } from '@/services/auth';
 import { canAccess } from '@/services/role-access';
+import { canAccessProject } from '@/services/daily-report-access';
 
 export async function GET(req: NextRequest) {
   try {
@@ -48,6 +49,13 @@ export async function GET(req: NextRequest) {
       }
       if (reviewStatusParam) {
         conditions.push(eq(attendanceRecords.reviewStatus, reviewStatusParam));
+      }
+      if (session.role === 'project_manager') {
+        const visible = (await db.select().from(projects)).filter(p => canAccessProject(session, p));
+        const ids = visible.map(p => p.id);
+        const sites = [...new Set(visible.map(p => p.siteLocation))];
+        if (!ids.length) return NextResponse.json({ records: [], hasMore: false });
+        conditions.push(or(inArray(employees.assignedProjectId, ids), and(isNull(employees.assignedProjectId), inArray(employees.assignedSite, sites))));
       }
       if (conditions.length > 0) {
         query = query.where(and(...conditions));

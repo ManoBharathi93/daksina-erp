@@ -23,6 +23,7 @@ export default function LeaveManagementPage() {
 
   // New leave request form state
   const [leaveTypeId, setLeaveTypeId] = useState('');
+  const [customType, setCustomType] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [isHalfDay, setIsHalfDay] = useState(false);
@@ -70,6 +71,7 @@ export default function LeaveManagementPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           leaveTypeId,
+          customType,
           startDate,
           endDate: isHalfDay ? startDate : endDate,
           isHalfDay,
@@ -87,6 +89,7 @@ export default function LeaveManagementPage() {
         setStartDate('');
         setEndDate('');
         setReason('');
+        setCustomType('');
         setIsHalfDay(false);
         fetchLeaveData();
       }
@@ -214,7 +217,7 @@ export default function LeaveManagementPage() {
                         <span className="font-mono text-xs text-zinc-500 block">{employee.employeeCode}</span>
                       </td>
                       <td className="px-4 py-4">
-                        <span className="font-semibold text-zinc-700">{leaveType.name}</span>
+                        <span className="font-semibold text-zinc-700">{r.customType || leaveType.name}</span>
                         <span className="block text-[11px] text-zinc-400">{leaveType.isPaid ? 'Paid Leave' : 'Unpaid (LOP)'}</span>
                       </td>
                       <td className="px-4 py-4 font-mono text-xs text-zinc-600">
@@ -287,6 +290,7 @@ export default function LeaveManagementPage() {
                       </option>
                     ))}
                   </select>
+                  {leaveTypes.find(lt => lt.id === leaveTypeId)?.code === 'CUSTOM' && <input required minLength={2} maxLength={100} value={customType} onChange={e => setCustomType(e.target.value)} placeholder="Enter leave type" className="mt-2 w-full rounded border border-zinc-300 p-2 text-sm" />}
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">

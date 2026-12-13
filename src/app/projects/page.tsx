@@ -32,7 +32,7 @@ export default function ProjectsPage() {
     description: '',
     siteLocation: '',
     startDate: new Date().toISOString().split('T')[0],
-    expectedCompletionDate: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    expectedCompletionDate: '',
     approvedBudget: '',
     contractValue: '',
   });
@@ -133,7 +133,7 @@ export default function ProjectsPage() {
             </p>
           </div>
 
-          {['owner_admin', 'project_manager'].includes(currentUser?.role) && (
+          {currentUser?.role === 'owner_admin' && (
             <button
               onClick={() => setShowAddModal(true)}
               className="inline-flex items-center gap-2 rounded-xl bg-[#BC2229] px-4 py-2.5 text-sm font-bold text-white shadow-md hover:bg-[#A71D23] transition"

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  canAccessProject,
   canReadDailyReports,
   canWriteDailyReport,
 } from "../src/services/daily-report-access";
@@ -40,5 +41,9 @@ describe("daily report access", () => {
       }),
     ).toBe(false);
     expect(canReadDailyReports(session("customer_client"))).toBe(false);
+  });
+  it("does not use a matching site name to grant access to another manager's project", () => {
+    expect(canAccessProject(session("project_manager", "Site A"), { ...project, projectManagerId: "someone-else" })).toBe(false);
+    expect(canAccessProject(session("project_manager"), project)).toBe(true);
   });
 });

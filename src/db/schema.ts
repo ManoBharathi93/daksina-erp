@@ -292,6 +292,7 @@ export const leaveRequests = pgTable(
     leaveTypeId: uuid('leave_type_id')
       .notNull()
       .references(() => leaveTypes.id),
+    customType: text('custom_type'),
     startDate: date('start_date').notNull(),
     endDate: date('end_date').notNull(),
     isHalfDay: boolean('is_half_day').notNull().default(false),

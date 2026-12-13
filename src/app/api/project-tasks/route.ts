@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
     role: session.role,
     access: await roleAccess(session.role, 'project_tasks'),
     projects: availableProjects.map(p => ({ id: p.id, code: p.projectCode, name: p.name, site: p.siteLocation })),
-    employees: allEmployees.filter(e => !e.assignedProjectId || projectIds.has(e.assignedProjectId)).map(e => ({ ...e, name: `${e.firstName} ${e.lastName}`.trim() })),
+    employees: allEmployees.filter(e => e.assignedProjectId ? projectIds.has(e.assignedProjectId) : availableProjects.some(p => p.siteLocation.trim().toLowerCase() === e.assignedSite.trim().toLowerCase())).map(e => ({ ...e, name: `${e.firstName} ${e.lastName}`.trim() })),
     tasks: rows.filter(row => projectIds.has(row.project.id)).map(({ task, project, employee }) => ({
       id: task.id, projectId: task.projectId, employeeId: task.employeeId, title: task.title, description: task.description,
       plannedDate: task.plannedDate, status: task.status, completionNote: task.completionNote, completedAt: task.completedAt,

@@ -27,6 +27,9 @@ export default function ProjectDetailPage() {
   const [data, setData] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState<any | null>(null);
+  const [managers, setManagers] = useState<Array<{ id: string; fullName: string; username: string }>>([]);
+  const [managerId, setManagerId] = useState('');
+  const [savingManager, setSavingManager] = useState(false);
   const [activeTab, setActiveTab] = useState<'expenses' | 'budget_revisions' | 'commitments' | 'labour'>('expenses');
 
   // Budget Revision Modal
@@ -61,6 +64,7 @@ export default function ProjectDetailPage() {
       if (res.ok) {
         const json = await res.json();
         setData(json);
+        setManagerId(json.projectManager?.id || '');
         if (json.project && !revisedBudget) {
           setRevisedBudget(json.project.approvedBudget);
         }
@@ -78,6 +82,21 @@ export default function ProjectDetailPage() {
     }
     fetch('/api/auth/me').then((res) => res.ok ? res.json() : null).then((json) => setCurrentUser(json?.user || null));
   }, [projectId]);
+  useEffect(() => {
+    if (currentUser?.role === 'owner_admin') fetch('/api/projects/managers').then(r => r.ok ? r.json() : null).then(data => setManagers(data?.managers || [])).catch(() => {});
+  }, [currentUser?.role]);
+
+  async function assignManager() {
+    setSavingManager(true);
+    try {
+      const response = await fetch(`/api/projects/${projectId}/manager`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ managerId }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not assign manager.');
+      setMessage({ type: 'success', text: 'Project manager assigned. Their project lists and task forms now use this assignment.' });
+      await fetchProjectDetails();
+    } catch (error) { setMessage({ type: 'error', text: error instanceof Error ? error.message : 'Could not assign manager.' }); }
+    finally { setSavingManager(false); }
+  }
 
   const handleProgressUpdate = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -261,6 +280,7 @@ export default function ProjectDetailPage() {
                   <p className="text-sm font-semibold text-zinc-600 mt-1">
                     Client: <span className="text-zinc-900">{data.customer?.businessName}</span> • Site: {data.project.siteLocation}
                   </p>
+                  {currentUser?.role === 'owner_admin' && <div className="mt-3 flex flex-wrap items-center gap-2"><label htmlFor="project-manager" className="text-xs font-semibold">Project manager</label><select id="project-manager" value={managerId} onChange={e => setManagerId(e.target.value)} className="rounded-lg border border-zinc-300 bg-white p-2 text-sm"><option value="">Choose manager</option>{managers.map(manager => <option key={manager.id} value={manager.id}>{manager.fullName} ({manager.username})</option>)}</select><button type="button" disabled={!managerId || savingManager || managerId === data.projectManager?.id} onClick={assignManager} className="rounded-lg bg-[#BC2229] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{savingManager ? 'Saving…' : 'Assign'}</button></div>}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -268,7 +288,7 @@ export default function ProjectDetailPage() {
                     onClick={() => { setProgressPercent(data.project.progressPercent); setProjectStatus(data.project.status); setProgressModal(true); }}
                     className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-800"
                   >Update Progress</button>}
-                  {(currentUser?.role === 'owner_admin' || currentUser?.role === 'project_manager') && <button
+                  {currentUser?.role === 'owner_admin' && <button
                     onClick={() => setBudgetModal(true)}
                     className="rounded-xl border border-zinc-300 bg-white px-4 py-2.5 text-xs font-bold text-zinc-700 shadow-sm hover:bg-zinc-50 transition"
                   >

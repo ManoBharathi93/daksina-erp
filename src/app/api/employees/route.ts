@@ -7,6 +7,8 @@ import { AuthService } from '@/services/auth';
 import { AuditService } from '@/services/audit';
 import { RetentionService } from '@/services/retention';
 import { getStorageProvider, validateUploadedFile } from '@/services/storage';
+import { projects } from '@/db/schema';
+import { canAccessProject } from '@/services/daily-report-access';
 
 export async function GET() {
   try {
@@ -31,6 +33,7 @@ export async function GET() {
         designation: employees.designation,
         department: employees.department,
         assignedSite: employees.assignedSite,
+        assignedProjectId: employees.assignedProjectId,
         employmentStatus: employees.employmentStatus,
         joiningDate: employees.joiningDate,
         salaryStructure: {
@@ -42,7 +45,10 @@ export async function GET() {
       .leftJoin(salaryStructures, eq(employees.salaryStructureId, salaryStructures.id))
       .orderBy(desc(employees.createdAt));
 
-    return NextResponse.json({ employees: employeeList });
+    const allowedProjects = session.role === 'project_manager' ? (await db.select().from(projects)).filter(p => canAccessProject(session, p)) : [];
+    const ids = new Set(allowedProjects.map(p => p.id));
+    const sites = new Set(allowedProjects.map(p => p.siteLocation.trim().toLowerCase()));
+    return NextResponse.json({ employees: session.role === 'project_manager' ? employeeList.filter(e => e.assignedProjectId ? ids.has(e.assignedProjectId) : sites.has(e.assignedSite.trim().toLowerCase())) : employeeList });
   } catch (error: any) {
     console.error('[Employees GET Error]', error);
     return NextResponse.json({ error: 'Failed to retrieve employees.' }, { status: 500 });
@@ -56,7 +62,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized: Session required.' }, { status: 401 });
     }
 
-    if (!AuthService.hasPermission(session.role, 'manage_employees')) {
+    if (!AuthService.hasPermission(session.role, 'manage_employees') && session.role !== 'supervisor') {
       return NextResponse.json({ error: 'Forbidden: Insufficient privileges to add employees.' }, { status: 403 });
     }
 
@@ -113,6 +119,12 @@ export async function POST(req: NextRequest) {
       uanNumber,
       createAccount,
     } = body;
+    if (session.role === 'supervisor' && (!session.assignedSite || assignedSite?.trim().toLowerCase() !== session.assignedSite.trim().toLowerCase())) {
+      return NextResponse.json({ error: 'Supervisors can add employees only to their assigned site. Ask an administrator to link your employee profile and site.' }, { status: 403 });
+    }
+    if (session.role === 'supervisor' && createAccount) {
+      return NextResponse.json({ error: 'An administrator must create employee login accounts.' }, { status: 403 });
+    }
 
     const documentInputs = [
       { field: 'aadhaarDocument', category: 'identity_aadhaar', name: 'Aadhaar Card', required: true },

@@ -5,6 +5,7 @@ import { eq, desc } from 'drizzle-orm';
 import { AuthService } from '@/services/auth';
 import { AuditService } from '@/services/audit';
 import { Decimal } from 'decimal.js';
+import { canAccessProject } from '@/services/daily-report-access';
 
 export async function POST(
   req: NextRequest,
@@ -38,6 +39,9 @@ export async function POST(
 
     const [project] = await db.select().from(projects).where(eq(projects.id, projectId)).limit(1);
     if (!project) {
+      return NextResponse.json({ error: 'Project not found.' }, { status: 404 });
+    }
+    if (!canAccessProject(session, project)) {
       return NextResponse.json({ error: 'Project not found.' }, { status: 404 });
     }
 

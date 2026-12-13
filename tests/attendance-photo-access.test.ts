@@ -32,7 +32,7 @@ describe('attendance photo access', () => {
     vi.mocked(AuthService.getSession).mockResolvedValue({ role: 'owner_admin' } as any);
     vi.mocked(canAccess).mockResolvedValue(true);
     const limit = vi.fn().mockResolvedValue([{ photoStorageKey: 'attendance/example.jpg' }]);
-    vi.mocked(db.select).mockReturnValue({ from: () => ({ where: () => ({ limit }) }) } as any);
+    vi.mocked(db.select).mockReturnValue({ from: () => ({ innerJoin: () => ({ where: () => ({ limit }) }) }) } as any);
     const readFile = vi.fn().mockResolvedValue({ buffer: Buffer.from([0xff, 0xd8, 0xff]) });
     vi.mocked(getStorageProvider).mockReturnValue({ exists: vi.fn().mockResolvedValue(true), readFile } as any);
 

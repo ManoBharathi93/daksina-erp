@@ -9,6 +9,7 @@ import { RetentionService } from '@/services/retention';
 import { getStorageProvider, validateUploadedFile } from '@/services/storage';
 import { positiveDecimal, requiredText } from '@/services/operations';
 import { canManageLabourProject, isLabourCategory, validLabourMonth } from '@/services/labour-costs';
+import { canAccessProject } from '@/services/daily-report-access';
 
 export const runtime = 'nodejs';
 const categories = ['labour_transport', 'labour_room_rent'];
@@ -22,7 +23,7 @@ export async function GET(req: NextRequest) {
     const month = req.nextUrl.searchParams.get('month') || new Date().toISOString().slice(0, 7);
     const from = validLabourMonth(month), to = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 1)).toISOString().slice(0, 10);
     const projectRows = await db.select({ id: projects.id, name: projects.name, code: projects.projectCode, site: projects.siteLocation, managerId: projects.projectManagerId }).from(projects);
-    const visible = session.role === 'owner_admin' ? projectRows : projectRows.filter(p => p.managerId === session.userId || (session.assignedSite && p.site.trim().toLowerCase() === session.assignedSite.trim().toLowerCase()));
+    const visible = session.role === 'owner_admin' ? projectRows : projectRows.filter(p => canAccessProject(session, { projectManagerId: p.managerId, siteLocation: p.site }));
     const rows = visible.length ? await db.select().from(projectExpenses).where(and(inArray(projectExpenses.projectId, visible.map(p => p.id)), inArray(projectExpenses.category, categories), gte(projectExpenses.expenseDate, from), lt(projectExpenses.expenseDate, to))).orderBy(desc(projectExpenses.expenseDate), desc(projectExpenses.createdAt)) : [];
     return NextResponse.json({ projects: visible, records: rows, canDelete: session.role === 'owner_admin' });
   } catch (error) { return bad(error); }

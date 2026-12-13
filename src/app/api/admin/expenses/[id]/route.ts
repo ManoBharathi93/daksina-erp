@@ -7,6 +7,7 @@ import { projectExpenses, projects } from "@/db/schema";
 import { AuthService } from "@/services/auth";
 import { AuditService } from "@/services/audit";
 import { canAccess } from "@/services/role-access";
+import { canAccessProject } from "@/services/daily-report-access";
 
 const inputSchema = z.object({
   projectId: z.uuid(), expenseDate: z.iso.date(), category: z.string().trim().min(1).max(100),
@@ -31,12 +32,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return NextResponse.json({ error: "Enter a positive amount and nonnegative tax." }, { status: 400 });
   const [[existing], [project]] = await Promise.all([
     db.select().from(projectExpenses).where(eq(projectExpenses.id, id)).limit(1),
-    db.select({ id: projects.id, projectManagerId: projects.projectManagerId }).from(projects).where(eq(projects.id, input.projectId)).limit(1),
+    db.select({ id: projects.id, projectManagerId: projects.projectManagerId, siteLocation: projects.siteLocation }).from(projects).where(eq(projects.id, input.projectId)).limit(1),
   ]);
   if (!existing || !project) return NextResponse.json({ error: "Expense or project not found." }, { status: 404 });
   if (session.role === "project_manager") {
-    const [originalProject] = await db.select({ projectManagerId: projects.projectManagerId }).from(projects).where(eq(projects.id, existing.projectId)).limit(1);
-    if (project.projectManagerId !== session.userId || originalProject?.projectManagerId !== session.userId)
+    const [originalProject] = await db.select({ projectManagerId: projects.projectManagerId, siteLocation: projects.siteLocation }).from(projects).where(eq(projects.id, existing.projectId)).limit(1);
+    if (!canAccessProject(session, project) || !originalProject || !canAccessProject(session, originalProject))
       return NextResponse.json({ error: "Project unavailable." }, { status: 403 });
   }
   const [expense] = await db.update(projectExpenses).set({

@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
-import { leaveRequests, leaveAllocations } from '@/db/schema';
+import { leaveRequests, leaveAllocations, employees } from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
 import { AuthService } from '@/services/auth';
 import { AuditService } from '@/services/audit';
 import { Decimal } from 'decimal.js';
+import { canAccessEmployee } from '@/services/project-scope';
 
 export async function POST(
   req: NextRequest,
@@ -36,6 +37,10 @@ export async function POST(
 
     if (!request) {
       return NextResponse.json({ error: 'Leave request not found.' }, { status: 404 });
+    }
+    if (session.role === 'project_manager') {
+      const [employee] = await db.select({ assignedProjectId: employees.assignedProjectId, assignedSite: employees.assignedSite }).from(employees).where(eq(employees.id, request.employeeId)).limit(1);
+      if (!employee || !await canAccessEmployee(session, employee)) return NextResponse.json({ error: 'Leave request not found.' }, { status: 404 });
     }
 
     if (request.status !== 'pending') {

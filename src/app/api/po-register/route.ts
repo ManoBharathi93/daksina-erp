@@ -8,6 +8,7 @@ import { getStorageProvider } from '@/services/storage';
 import { storePoPdf } from '@/services/po-files';
 import { calculatePo, getPoRegister, poRoles, poStatuses } from '@/services/po-register';
 import { requiredText, validDate } from '@/services/operations';
+import { canAccessProject } from '@/services/daily-report-access';
 
 export const runtime = 'nodejs';
 
@@ -39,7 +40,7 @@ export async function POST(req: NextRequest) {
     const [customer] = await db.select({ id: customers.id }).from(customers).where(eq(customers.id, customerId)).limit(1);
     const [project] = await db.select({ id: projects.id, customerId: projects.customerId, managerId: projects.projectManagerId, siteLocation: projects.siteLocation }).from(projects).where(eq(projects.id, projectId)).limit(1);
     if (!customer || !project || project.customerId !== customer.id) throw new Error('Choose a project belonging to the selected customer.');
-    if (session.role === 'project_manager' && project.managerId !== session.userId) return NextResponse.json({ error: 'Choose a project assigned to you.' }, { status: 403 });
+    if (!canAccessProject(session, { projectManagerId: project.managerId, siteLocation: project.siteLocation })) return NextResponse.json({ error: 'Choose a project assigned to you.' }, { status: 403 });
     stored = await storePoPdf(form.get('document'), poDate.slice(0, 7));
     const [saved] = await db.insert(customerPurchaseOrders).values({ poNumber, poDate, customerId, projectId, siteLocation: project.siteLocation, workDescription, basicValue: amounts.basic, gstPercent: amounts.rate, status, documentKey: stored?.key, documentFileName: stored?.fileName, createdBy: session.userId }).returning();
     await AuditService.log({ actorId: session.userId, actorName: session.fullName, action: 'CUSTOMER_PO_CREATED', entityType: 'customer_purchase_orders', entityId: saved.id, reason: `${poNumber}: ${amounts.basic}` });

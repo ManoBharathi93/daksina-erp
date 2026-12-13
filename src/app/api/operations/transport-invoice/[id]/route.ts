@@ -4,6 +4,7 @@ import { projectTransportation, projects } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { AuthService } from '@/services/auth';
 import { getStorageProvider } from '@/services/storage';
+import { canAccessProject } from '@/services/daily-report-access';
 
 export const runtime = 'nodejs';
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -12,9 +13,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!['owner_admin', 'accountant', 'project_manager', 'supervisor'].includes(session.role)) return NextResponse.json({ error: 'Access denied.' }, { status: 403 });
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: 'Invalid record.' }, { status: 400 });
-  const [result] = await db.select({ transport: projectTransportation, site: projects.siteLocation }).from(projectTransportation).innerJoin(projects, eq(projectTransportation.projectId, projects.id)).where(eq(projectTransportation.id, id)).limit(1);
+  const [result] = await db.select({ transport: projectTransportation, project: projects }).from(projectTransportation).innerJoin(projects, eq(projectTransportation.projectId, projects.id)).where(eq(projectTransportation.id, id)).limit(1);
   if (!result?.transport.invoiceStorageKey) return NextResponse.json({ error: 'Invoice copy unavailable.' }, { status: 404 });
-  if (session.role === 'supervisor' && session.assignedSite && session.assignedSite.toLowerCase() !== result.site.toLowerCase()) return NextResponse.json({ error: 'Access denied.' }, { status: 403 });
+  if (session.role === 'supervisor' && (!session.assignedSite || session.assignedSite.toLowerCase() !== result.project.siteLocation.toLowerCase())) return NextResponse.json({ error: 'Access denied.' }, { status: 403 });
+  if (!canAccessProject(session, result.project)) return NextResponse.json({ error: 'Access denied.' }, { status: 403 });
   try {
     const { buffer, metadata } = await getStorageProvider().readFile(result.transport.invoiceStorageKey);
     const sourceExtension = result.transport.invoiceFileName?.split('.').pop()?.toLowerCase();

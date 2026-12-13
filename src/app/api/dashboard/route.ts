@@ -15,6 +15,7 @@ import { AuthService } from '@/services/auth';
 import { FinancialCalculatorService } from '@/services/financial-calculator';
 import { Decimal } from 'decimal.js';
 import { istToday, presetRange, validRange } from '@/services/dashboard-period';
+import { canAccessProject } from '@/services/daily-report-access';
 
 export async function GET(req: Request) {
   try {
@@ -33,7 +34,7 @@ export async function GET(req: Request) {
     if (!['all', 'project', 'site'].includes(scope)) return NextResponse.json({ error: 'Invalid dashboard scope.' }, { status: 400 });
     if (scope !== 'all' && !scopeValue) return NextResponse.json({ error: 'Choose a project or site.' }, { status: 400 });
     // 1. Fetch projects and apply the same scope to every project-backed figure.
-    const allProjects = await db.select().from(projects);
+    const allProjects = (await db.select().from(projects)).filter(p => canAccessProject(session, p));
     if (scope === 'project' && !allProjects.some(p => p.id === scopeValue)) return NextResponse.json({ error: 'Project not found.' }, { status: 404 });
     if (scope === 'site' && !allProjects.some(p => p.siteLocation === scopeValue)) return NextResponse.json({ error: 'Site not found.' }, { status: 404 });
     const selectedProjects = allProjects.filter(p => scope === 'all' || (scope === 'project' ? p.id === scopeValue : p.siteLocation === scopeValue));
@@ -164,7 +165,9 @@ export async function GET(req: Request) {
       siteTotals.set(project.siteLocation, currentSite);
     }
     const dailyReports = reportRows.filter(({ report }) => report.status === 'submitted');
-    const employeeScope = scope === 'project' ? sql`AND assigned_project_id = ${scopeValue}` : scope === 'site' ? sql`AND assigned_site = ${scopeValue}` : sql``;
+    const employeeScope = session.role === 'project_manager'
+      ? selectedIds.length ? sql`AND (assigned_project_id IN (${sql.join(selectedIds.map(id => sql`${id}`), sql`, `)}) OR (assigned_project_id IS NULL AND assigned_site IN (${sql.join([...new Set(selectedProjects.map(p => p.siteLocation))].map(site => sql`${site}`), sql`, `)})))` : sql`AND 1 = 0`
+      : scope === 'project' ? sql`AND assigned_project_id = ${scopeValue}` : scope === 'site' ? sql`AND assigned_site = ${scopeValue}` : sql``;
     const scopedEmployeeIds = sql`SELECT id FROM employees WHERE employment_status IN ('active', 'on_leave') ${employeeScope}`;
     const operationalResult = await db.execute(sql`
       SELECT
@@ -191,8 +194,8 @@ export async function GET(req: Request) {
       WHERE e.employment_status IN ('active', 'on_leave') ${scope === 'project' ? sql`AND e.assigned_project_id = ${scopeValue}` : scope === 'site' ? sql`AND e.assigned_site = ${scopeValue}` : sql``}
       GROUP BY 1 ORDER BY 1
     `) : null;
-    const pendingLeave = AuthService.hasPermission(session.role, 'approve_leave') ? await db.execute(sql`SELECT count(*)::int AS count FROM leave_requests WHERE status = 'pending'`) : null;
-    const pendingAttendance = AuthService.hasPermission(session.role, 'review_attendance') ? await db.execute(sql`SELECT count(*)::int AS count FROM attendance_records WHERE review_status = 'flagged'`) : null;
+    const pendingLeave = AuthService.hasPermission(session.role, 'approve_leave') && session.role !== 'project_manager' ? await db.execute(sql`SELECT count(*)::int AS count FROM leave_requests WHERE status = 'pending'`) : null;
+    const pendingAttendance = AuthService.hasPermission(session.role, 'review_attendance') && session.role !== 'project_manager' ? await db.execute(sql`SELECT count(*)::int AS count FROM attendance_records WHERE review_status = 'flagged'`) : null;
     const newEnquiries = session.role === 'owner_admin' ? await db.execute(sql`SELECT count(*)::int AS count FROM website_enquiries WHERE status = 'new'`) : null;
 
     return NextResponse.json({
@@ -211,9 +214,9 @@ export async function GET(req: Request) {
         recentReports: dailyReports.sort((a, b) => b.report.reportDate.localeCompare(a.report.reportDate)).slice(0, 5).map(({ report, project }) => ({ id: report.id, date: report.reportDate, project: project.name, site: project.siteLocation, work: (JSON.parse(report.workItems) as {name:string}[]).map(item => item.name).join(', ') })) } : null,
       summary: {
         ...summary,
-        totalPayrollNetPayable: totalPayrollNetPayable.toFixed(2),
-        totalPayrollPaid: totalPayrollPaid.toFixed(2),
-        totalPayrollOutstanding: totalPayrollOutstanding.toFixed(2),
+        totalPayrollNetPayable: session.role === 'owner_admin' ? totalPayrollNetPayable.toFixed(2) : '0.00',
+        totalPayrollPaid: session.role === 'owner_admin' ? totalPayrollPaid.toFixed(2) : '0.00',
+        totalPayrollOutstanding: session.role === 'owner_admin' ? totalPayrollOutstanding.toFixed(2) : '0.00',
       },
       projects: projectResults,
     });

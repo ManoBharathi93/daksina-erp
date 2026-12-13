@@ -7,6 +7,7 @@ import { AuthService } from '@/services/auth';
 import { AuditService } from '@/services/audit';
 import { getStorageProvider, validateUploadedFile } from '@/services/storage';
 import { balanceFor, monthStart, positiveDecimal, requiredText, validDate } from '@/services/operations';
+import { canAccessProject } from '@/services/daily-report-access';
 
 export const runtime = 'nodejs';
 type Context = { params: Promise<{ kind: string; id: string }> };
@@ -17,9 +18,9 @@ const optional = (form: FormData, key: string) => String(form.get(key) || '').tr
 const reasonFor = (form: FormData) => { const reason = requiredText(form.get('reason'), 'Reason for correction', 500); if (reason.length < 5) throw new Error('Explain the correction in at least 5 characters.'); return reason; };
 const errorResponse = (error: unknown) => NextResponse.json({ error: error instanceof Error ? error.message : 'Could not update record.' }, { status: 400 });
 
-async function projectExists(projectId: string) {
-  const [project] = await db.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).limit(1);
-  if (!project) throw new Error('Choose an existing project.');
+async function projectExists(projectId: string, session?: Awaited<ReturnType<typeof AuthService.getSession>>) {
+  const [project] = await db.select().from(projects).where(eq(projects.id, projectId)).limit(1);
+  if (!project || (session && !canAccessProject(session, project))) throw new Error('Choose an assigned project.');
 }
 
 function validateStock(rows: { kind: string; material: string; unit: string; quantity: string }[]) {
@@ -63,7 +64,7 @@ export async function PATCH(req: NextRequest, context: Context) {
       const amount = movement === 'inward' ? positiveDecimal(form.get('amount'), 'Amount') : optional(form, 'amount') ? positiveDecimal(form.get('amount'), 'Amount', true) : null;
       const projectId = optional(form, 'projectId');
       if (movement === 'outward' && !projectId) throw new Error('Choose a project / site for material outward.');
-      if (projectId) await projectExists(projectId);
+      if (projectId) await projectExists(projectId, session);
       const result = await db.transaction(async tx => {
         await tx.execute(sql`SELECT pg_advisory_xact_lock(1948303)`);
         const [previous] = await tx.select().from(workshopMovements).where(eq(workshopMovements.id, id)).limit(1);
@@ -76,7 +77,7 @@ export async function PATCH(req: NextRequest, context: Context) {
       old = result.previous; updated = result.saved;
     } else {
       const projectId = requiredText(form.get('projectId'), 'Project', 36);
-      await projectExists(projectId);
+      await projectExists(projectId, session);
       const amount = positiveDecimal(form.get('amount'), 'Amount', kind === 'consumable');
       const notes = optional(form, 'notes');
       if (kind === 'consumable') {
@@ -90,6 +91,7 @@ export async function PATCH(req: NextRequest, context: Context) {
         const result = await db.transaction(async tx => {
           const [previous] = await tx.select().from(projectConsumables).where(eq(projectConsumables.id, id)).limit(1);
           if (!previous) throw new Error('Record not found.');
+          await projectExists(previous.projectId, session);
           const [saved] = await tx.update(projectConsumables).set({ projectId, category, material, specification, quantity, unit, entryDate, amount, notes }).where(eq(projectConsumables.id, id)).returning();
           await tx.update(projectExpenses).set({ projectId, expenseDate: entryDate, category: 'consumables_' + category.toLowerCase().replace(/[^a-z0-9]+/g, '_'), description: `${quantity} ${unit} ${material}${specification ? ' · ' + specification : ''}${notes ? ': ' + notes : ''}`, taxableAmount: amount, totalAmount: amount, updatedAt: new Date(), status: session.role === 'owner_admin' ? 'approved' : 'pending_approval', approvedBy: session.role === 'owner_admin' ? session.userId : null, approvedAt: session.role === 'owner_admin' ? new Date() : null }).where(eq(projectExpenses.id, previous.expenseId));
           return { previous, saved };
@@ -112,6 +114,7 @@ export async function PATCH(req: NextRequest, context: Context) {
         const result = await db.transaction(async tx => {
           const [previous] = await tx.select().from(projectTransportation).where(eq(projectTransportation.id, id)).limit(1);
           if (!previous) throw new Error('Record not found.');
+          await projectExists(previous.projectId, session);
           const invoiceStorageKey = newKey || previous.invoiceStorageKey;
           const [saved] = await tx.update(projectTransportation).set({ projectId, invoiceNumber, invoiceDate, transportDate, transporter, vehicleNumber, amount, notes, invoiceStorageKey, invoiceFileName: newKey && file instanceof File ? file.name : previous.invoiceFileName }).where(eq(projectTransportation.id, id)).returning();
           await tx.update(projectExpenses).set({ projectId, expenseDate: transportDate, category: 'transport_freight', vendorName: transporter, invoiceReference: invoiceNumber, description: `Transport ${vehicleNumber}${notes ? ': ' + notes : ''}`, taxableAmount: amount, totalAmount: amount, receiptStorageKey: invoiceStorageKey, updatedAt: new Date(), status: session.role === 'owner_admin' ? 'approved' : 'pending_approval', approvedBy: session.role === 'owner_admin' ? session.userId : null, approvedAt: session.role === 'owner_admin' ? new Date() : null }).where(eq(projectExpenses.id, previous.expenseId));

@@ -2,6 +2,7 @@ import { db } from '@/db';
 import { projects } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import type { UserSession } from './auth';
+import { canAccessProject } from './daily-report-access';
 
 export const labourCategories = { labour_transport: 'Labour transport', labour_room_rent: 'Labour room rent' } as const;
 export type LabourCategory = keyof typeof labourCategories;
@@ -10,5 +11,5 @@ export function validLabourMonth(value: string) { if (!/^\d{4}-(0[1-9]|1[0-2])$/
 export async function canManageLabourProject(session: UserSession, projectId: string) {
   const [project] = await db.select({ id: projects.id, projectManagerId: projects.projectManagerId, siteLocation: projects.siteLocation }).from(projects).where(eq(projects.id, projectId)).limit(1);
   if (!project) return false;
-  return session.role === 'owner_admin' || (session.role === 'project_manager' && (project.projectManagerId === session.userId || (session.assignedSite && session.assignedSite.trim().toLowerCase() === project.siteLocation.trim().toLowerCase())));
+  return session.role === 'owner_admin' || (session.role === 'project_manager' && canAccessProject(session, project));
 }

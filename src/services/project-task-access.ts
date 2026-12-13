@@ -12,9 +12,10 @@ export async function taskWithProject(id: string) {
 }
 
 export async function validAssignee(employeeId: string, projectId: string) {
-  const [employee] = await db.select({ id: employees.id, assignedProjectId: employees.assignedProjectId, employmentStatus: employees.employmentStatus })
+  const [employee] = await db.select({ id: employees.id, assignedProjectId: employees.assignedProjectId, assignedSite: employees.assignedSite, employmentStatus: employees.employmentStatus })
     .from(employees).where(eq(employees.id, employeeId)).limit(1);
-  return !!employee && employee.employmentStatus === 'active' && (!employee.assignedProjectId || employee.assignedProjectId === projectId);
+  const [project] = await db.select({ siteLocation: projects.siteLocation }).from(projects).where(eq(projects.id, projectId)).limit(1);
+  return !!employee && !!project && employee.employmentStatus === 'active' && (employee.assignedProjectId ? employee.assignedProjectId === projectId : employee.assignedSite.trim().toLowerCase() === project.siteLocation.trim().toLowerCase());
 }
 
 export { canWriteDailyReport as canManageProjectTask };

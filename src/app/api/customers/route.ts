@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { db } from '@/db';
-import { customers, users } from '@/db/schema';
-import { eq, desc, sql } from 'drizzle-orm';
+import { customers, projects, users } from '@/db/schema';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { AuthService } from '@/services/auth';
 import { AuditService } from '@/services/audit';
 import { RetentionService } from '@/services/retention';
@@ -17,7 +17,12 @@ export async function GET() {
       return NextResponse.json({ error: 'Forbidden: Customer records are restricted.' }, { status: 403 });
     }
 
-    const customerList = await db.select().from(customers).orderBy(customers.customerCode);
+    let customerList = await db.select().from(customers).orderBy(customers.customerCode);
+    if (session.role === 'project_manager') {
+      const assigned = await db.select({ customerId: projects.customerId }).from(projects).where(eq(projects.projectManagerId, session.userId));
+      const customerIds = assigned.map(row => row.customerId).filter((id): id is string => Boolean(id));
+      customerList = customerIds.length ? await db.select().from(customers).where(inArray(customers.id, customerIds)).orderBy(customers.customerCode) : [];
+    }
 
     return NextResponse.json({ customers: customerList });
   } catch (error: any) {
@@ -35,6 +40,9 @@ export async function POST(req: NextRequest) {
 
     if (!AuthService.hasPermission(session.role, 'manage_projects')) {
       return NextResponse.json({ error: 'Forbidden: Insufficient privileges.' }, { status: 403 });
+    }
+    if (session.role === 'project_manager') {
+      return NextResponse.json({ error: 'Only administrators may create customers.' }, { status: 403 });
     }
 
     const body = await req.json();

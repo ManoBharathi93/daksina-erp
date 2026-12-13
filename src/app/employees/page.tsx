@@ -26,7 +26,8 @@ export default function EmployeesPage() {
   const [siteFilter, setSiteFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [canManage, setCanManage] = useState(false);
-  useEffect(() => { fetch('/api/auth/me').then(r => r.json()).then(data => setCanManage(['owner_admin', 'hr_manager'].includes(data.user?.role))).catch(() => {}); }, []);
+  const [supervisorSite, setSupervisorSite] = useState('');
+  const [isSupervisor, setIsSupervisor] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
 
   // New employee form state
@@ -42,6 +43,14 @@ export default function EmployeesPage() {
     joiningDate: new Date().toISOString().split('T')[0],
     createAccount: true,
   });
+  useEffect(() => { fetch('/api/auth/me').then(r => r.json()).then(data => {
+    setCanManage(['owner_admin', 'hr_manager', 'supervisor'].includes(data.user?.role));
+    if (data.user?.role === 'supervisor') {
+      setIsSupervisor(true);
+      setSupervisorSite(data.user.assignedSite || '');
+      setNewEmp(current => ({ ...current, assignedSite: data.user.assignedSite || '', createAccount: false }));
+    }
+  }).catch(() => {}); }, []);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [createdCredentials, setCreatedCredentials] = useState<{ username: string; temporaryPassword: string } | null>(null);
@@ -106,10 +115,10 @@ export default function EmployeesPage() {
           email: '',
           designation: '',
           department: 'Fabrication',
-          assignedSite: '',
+          assignedSite: supervisorSite,
           employmentType: 'permanent',
           joiningDate: new Date().toISOString().split('T')[0],
-          createAccount: true,
+           createAccount: !isSupervisor,
         });
         setDocuments({ aadhaar: null, pan: null, drivingLicence: null, espp: null });
         fetchEmployees();
@@ -277,13 +286,13 @@ export default function EmployeesPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-bold text-zinc-700 mb-1">Designation *</label>
+                    <label className="block font-bold text-zinc-700 mb-1">Role / trade *</label>
                     <input
                       type="text"
                       required
                       value={newEmp.designation}
                       onChange={(e) => setNewEmp({ ...newEmp, designation: e.target.value })}
-                      placeholder="e.g. Heavy Arc Welder"
+                      placeholder="e.g. Fitter, welder, rigger, helper or kalasi"
                       className="w-full rounded border border-zinc-300 p-2 text-sm"
                     />
                   </div>
@@ -311,6 +320,7 @@ export default function EmployeesPage() {
                       placeholder="Enter the assigned site"
                       value={newEmp.assignedSite}
                       onChange={(e) => setNewEmp({ ...newEmp, assignedSite: e.target.value })}
+                        readOnly={isSupervisor}
                       className="w-full rounded border border-zinc-300 p-2 text-sm bg-white"
                     />
                   </div>
@@ -370,7 +380,7 @@ export default function EmployeesPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 pt-2">
+                {!isSupervisor && <div className="flex items-center gap-2 pt-2">
                   <input
                     type="checkbox"
                     id="createAccountCheck"
@@ -381,7 +391,7 @@ export default function EmployeesPage() {
                   <label htmlFor="createAccountCheck" className="text-zinc-700">
                     Enable portal login account (ID sign-in: <span className="font-mono text-[#BC2229]">DTF-Code</span>)
                   </label>
-                </div>
+                </div>}
 
                 <div className="flex justify-end gap-2 pt-4 border-t border-zinc-200">
                   <button

@@ -8,6 +8,7 @@ import { AuditService } from '@/services/audit';
 import { RetentionService } from '@/services/retention';
 import { getStorageProvider, validateUploadedFile } from '@/services/storage';
 import { balanceFor, monthStart, positiveDecimal, requiredText, validDate, consumableChoices } from '@/services/operations';
+import { canAccessProject } from '@/services/daily-report-access';
 
 export const runtime = 'nodejs';
 const allowed = new Set(['owner_admin', 'project_manager', 'supervisor', 'accountant']);
@@ -19,13 +20,16 @@ export async function GET() {
   if (!allowed.has(session.role)) return NextResponse.json({ error: 'Access denied.' }, { status: 403 });
   try {
     const [projectRows, bills, movements, consumables, transportation] = await Promise.all([
-      db.select({ id: projects.id, code: projects.projectCode, name: projects.name, site: projects.siteLocation }).from(projects).orderBy(projects.name),
+      db.select({ id: projects.id, code: projects.projectCode, name: projects.name, site: projects.siteLocation, projectManagerId: projects.projectManagerId }).from(projects).orderBy(projects.name),
       db.select().from(workshopBills).orderBy(desc(workshopBills.billMonth)),
       db.select().from(workshopMovements).orderBy(desc(workshopMovements.entryDate), desc(workshopMovements.createdAt)),
       db.select().from(projectConsumables).orderBy(desc(projectConsumables.entryDate), desc(projectConsumables.createdAt)),
       db.select().from(projectTransportation).orderBy(desc(projectTransportation.transportDate), desc(projectTransportation.createdAt)),
     ]);
-    const siteProjects = session.role === 'supervisor' && session.assignedSite ? projectRows.filter(p => p.site.toLowerCase() === session.assignedSite!.toLowerCase()) : projectRows;
+    const siteProjects = projectRows.filter(p => {
+      if (session.role === 'supervisor') return Boolean(session.assignedSite && p.site.toLowerCase() === session.assignedSite.toLowerCase());
+      return canAccessProject(session, { projectManagerId: p.projectManagerId, siteLocation: p.site });
+    });
     const ids = new Set(siteProjects.map(p => p.id));
     return NextResponse.json({ projects: siteProjects, bills: session.role === 'supervisor' ? [] : bills, movements: session.role === 'supervisor' ? [] : movements, consumables: consumables.filter(row => ids.has(row.projectId)), transportation: transportation.filter(row => ids.has(row.projectId)), choices: consumableChoices, canEdit: ['owner_admin', 'project_manager'].includes(session.role), canDelete: session.role === 'owner_admin' });
   } catch (error) { console.error('[Operations GET]', error); return NextResponse.json({ error: 'Could not load operations.' }, { status: 500 }); }
@@ -82,9 +86,10 @@ export async function POST(req: NextRequest) {
     if (kind !== 'consumable' && kind !== 'transport') throw new Error('Choose a record type.');
     if (!['owner_admin', 'project_manager', 'supervisor'].includes(session.role)) return NextResponse.json({ error: 'Only project staff can record project costs.' }, { status: 403 });
     const projectId = requiredText(value('projectId'), 'Project', 36);
-    const [project] = await db.select({ id: projects.id, site: projects.siteLocation }).from(projects).where(eq(projects.id, projectId)).limit(1);
+    const [project] = await db.select({ id: projects.id, site: projects.siteLocation, projectManagerId: projects.projectManagerId }).from(projects).where(eq(projects.id, projectId)).limit(1);
     if (!project) throw new Error('Choose an existing project.');
-    if (session.role === 'supervisor' && session.assignedSite && project.site.toLowerCase() !== session.assignedSite.toLowerCase()) throw new Error('Choose a project at your assigned site.');
+    if (session.role === 'supervisor' && (!session.assignedSite || project.site.toLowerCase() !== session.assignedSite.toLowerCase())) throw new Error('Choose a project at your assigned site.');
+    if (session.role === 'project_manager' && !canAccessProject(session, { projectManagerId: project.projectManagerId, siteLocation: project.site })) throw new Error('Choose an assigned project.');
     const amount = positiveDecimal(value('amount'), 'Amount', kind === 'consumable');
     const notes = optional('notes');
     const entryDate = validDate(value(kind === 'transport' ? 'transportDate' : 'entryDate'), kind === 'transport' ? 'Transportation date' : 'Entry date');
