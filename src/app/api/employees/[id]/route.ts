@@ -5,6 +5,7 @@ import { desc, eq } from 'drizzle-orm';
 import { AuthService } from '@/services/auth';
 import { AuditService } from '@/services/audit';
 import { canManageEmployeeFile } from '@/services/employee-file-access';
+import { canAccess } from '@/services/role-access';
 
 export async function GET(
   req: NextRequest,
@@ -18,7 +19,7 @@ export async function GET(
 
     const { id: employeeId } = await params;
 
-    if (session.role !== 'employee' && !AuthService.hasPermission(session.role, 'view_employees')) {
+    if (session.role !== 'employee' && !await canAccess(session, 'employees', 'read')) {
       return NextResponse.json({ error: 'Forbidden: Employee records are restricted.' }, { status: 403 });
     }
 
@@ -37,6 +38,8 @@ export async function GET(
       return NextResponse.json({ error: 'Employee not found.' }, { status: 404 });
     }
     if (session.role === 'project_manager' && !await canManageEmployeeFile(session, emp))
+      return NextResponse.json({ error: 'Employee not found.' }, { status: 404 });
+    if (session.role === 'supervisor' && (!session.assignedSite || emp.assignedSite.trim().toLowerCase() !== session.assignedSite.trim().toLowerCase()))
       return NextResponse.json({ error: 'Employee not found.' }, { status: 404 });
 
     const canManageFile = await canManageEmployeeFile(session, emp);
@@ -106,7 +109,7 @@ export async function GET(
       salaryStructure: structure,
       documents: docs,
       canManageDocuments: canManageFile || session.employeeId === employeeId,
-      canEditProfile: session.role === 'owner_admin' || session.role === 'hr_manager' || (session.role === 'project_manager' && canManageFile),
+      canEditProfile: await canAccess(session, 'employees', 'update') && (session.role !== 'project_manager' || canManageFile),
       canEditAssignment: session.role === 'owner_admin',
       canManagePay: AuthService.hasPermission(session.role, 'manage_employees') || (session.role === 'project_manager' && canManageFile),
       leaveAllocations: allocations,
@@ -123,13 +126,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   try {
     const session = await AuthService.getSession();
     if (!session) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 });
-    if (!['owner_admin', 'hr_manager', 'project_manager'].includes(session.role)) {
-      return NextResponse.json({ error: 'Only administrators, HR and project managers can edit employee profiles.' }, { status: 403 });
+    if (!await canAccess(session, 'employees', 'update')) {
+      return NextResponse.json({ error: 'Your role cannot edit employee profiles.' }, { status: 403 });
     }
     const { id } = await params;
     const [employee] = await db.select().from(employees).where(eq(employees.id, id)).limit(1);
     if (!employee) return NextResponse.json({ error: 'Employee not found.' }, { status: 404 });
-    if (!(await canManageEmployeeFile(session, employee))) return NextResponse.json({ error: 'This employee is outside your assigned projects.' }, { status: 403 });
+    if (session.role === 'project_manager' && !(await canManageEmployeeFile(session, employee))) return NextResponse.json({ error: 'This employee is outside your assigned projects.' }, { status: 403 });
+    if (session.role === 'supervisor' && (!session.assignedSite || employee.assignedSite.trim().toLowerCase() !== session.assignedSite.trim().toLowerCase())) return NextResponse.json({ error: 'This employee is outside your assigned site.' }, { status: 403 });
     const body = await req.json();
     const fields = ['firstName', 'lastName', 'phone', 'email', 'emergencyContact', 'designation', 'department', 'assignedSite'] as const;
     const required = new Set(['firstName', 'lastName', 'phone', 'designation', 'department', 'assignedSite']);

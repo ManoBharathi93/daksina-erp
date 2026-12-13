@@ -26,6 +26,8 @@ export default function EmployeesPage() {
   const [siteFilter, setSiteFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [canManage, setCanManage] = useState(false);
+  const [userRole, setUserRole] = useState('');
+  const [managedProjects, setManagedProjects] = useState<{ id: string; projectCode: string; name: string; siteLocation: string }[]>([]);
   const [supervisorSite, setSupervisorSite] = useState('');
   const [isSupervisor, setIsSupervisor] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -39,12 +41,17 @@ export default function EmployeesPage() {
     designation: '',
     department: 'Fabrication',
     assignedSite: '',
+    assignedProjectId: '',
     employmentType: 'permanent',
     joiningDate: new Date().toISOString().split('T')[0],
     createAccount: true,
   });
   useEffect(() => { fetch('/api/auth/me').then(r => r.json()).then(data => {
-    setCanManage(['owner_admin', 'hr_manager', 'supervisor'].includes(data.user?.role));
+    setUserRole(data.user?.role || '');
+    if (data.user?.role === 'project_manager') {
+      setNewEmp(current => ({ ...current, createAccount: false }));
+      fetch('/api/projects').then(r => r.json()).then(result => setManagedProjects(result.projects || [])).catch(() => {});
+    }
     if (data.user?.role === 'supervisor') {
       setIsSupervisor(true);
       setSupervisorSite(data.user.assignedSite || '');
@@ -68,6 +75,7 @@ export default function EmployeesPage() {
       if (res.ok) {
         const data = await res.json();
         setEmployees(data.employees || []);
+        setCanManage(Boolean(data.access?.create));
       } else { setErrorMsg('Could not load employees. Please check your access and try again.'); }
     } catch {
       setErrorMsg('Could not load employees. Please refresh and try again.');
@@ -116,9 +124,10 @@ export default function EmployeesPage() {
           designation: '',
           department: 'Fabrication',
           assignedSite: supervisorSite,
+          assignedProjectId: '',
           employmentType: 'permanent',
           joiningDate: new Date().toISOString().split('T')[0],
-           createAccount: !isSupervisor,
+          createAccount: !['supervisor', 'project_manager'].includes(userRole),
         });
         setDocuments({ aadhaar: null, pan: null, drivingLicence: null, espp: null });
         fetchEmployees();
@@ -233,9 +242,12 @@ export default function EmployeesPage() {
                   {errorMsg}
                 </div>
               )}
+              {userRole === 'project_manager' && managedProjects.length === 0 && <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">No project is assigned to your account. Ask an administrator to assign your project on its detail page.</p>}
+              {isSupervisor && !supervisorSite && <p className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">Your account needs a linked employee profile with an assigned site before you can add workers.</p>}
 
               <form onSubmit={handleCreateEmployee} className="mt-4 space-y-4 text-xs">
                 <div className="grid grid-cols-2 gap-3">
+                  {userRole === 'project_manager' && <label className="col-span-2 block font-bold text-zinc-700">Project *<select required value={newEmp.assignedProjectId} onChange={e => { const project = managedProjects.find(p => p.id === e.target.value); setNewEmp(current => ({ ...current, assignedProjectId: e.target.value, assignedSite: project?.siteLocation || '' })); }} className="mt-1 w-full rounded border border-zinc-300 bg-white p-2 text-sm"><option value="">Choose an assigned project</option>{managedProjects.map(p => <option key={p.id} value={p.id}>{p.projectCode} · {p.name} · {p.siteLocation}</option>)}</select></label>}
                   <div>
                     <label className="block font-bold text-zinc-700 mb-1">First Name *</label>
                     <input
@@ -320,7 +332,7 @@ export default function EmployeesPage() {
                       placeholder="Enter the assigned site"
                       value={newEmp.assignedSite}
                       onChange={(e) => setNewEmp({ ...newEmp, assignedSite: e.target.value })}
-                        readOnly={isSupervisor}
+                      readOnly={isSupervisor || userRole === 'project_manager'}
                       className="w-full rounded border border-zinc-300 p-2 text-sm bg-white"
                     />
                   </div>
@@ -380,7 +392,7 @@ export default function EmployeesPage() {
                   </div>
                 </div>
 
-                {!isSupervisor && <div className="flex items-center gap-2 pt-2">
+                {!['supervisor', 'project_manager'].includes(userRole) && <div className="flex items-center gap-2 pt-2">
                   <input
                     type="checkbox"
                     id="createAccountCheck"

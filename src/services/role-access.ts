@@ -4,6 +4,7 @@ import { rolePermissions } from '@/db/schema';
 import type { UserRole, UserSession } from './auth';
 
 export const accessModules = [
+  { id: 'employees', label: 'Employees', description: 'Read employee profiles, add workers, and update employee details' },
   { id: 'attendance', label: 'Attendance', description: 'Read attendance, mark check-ins, review flagged entries' },
   { id: 'daily_reports', label: 'Daily reports', description: 'Read, file and correct project reports' },
   { id: 'project_tasks', label: 'Daily tasks', description: 'Read, assign and update project tasks' },
@@ -15,6 +16,12 @@ export type AccessFlags = { read: boolean; create: boolean; update: boolean };
 export const configurableRoles: UserRole[] = ['hr_manager', 'payroll_manager', 'project_manager', 'supervisor', 'accountant'];
 
 const defaults: Record<AccessModule, Partial<Record<UserRole, AccessFlags>>> = {
+  employees: {
+    hr_manager: { read: true, create: true, update: true },
+    payroll_manager: { read: true, create: false, update: false },
+    project_manager: { read: true, create: true, update: true },
+    supervisor: { read: true, create: true, update: false },
+  },
   attendance: {
     hr_manager: { read: true, create: true, update: true },
     payroll_manager: { read: false, create: true, update: false },

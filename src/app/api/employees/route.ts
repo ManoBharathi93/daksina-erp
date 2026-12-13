@@ -9,6 +9,7 @@ import { RetentionService } from '@/services/retention';
 import { getStorageProvider, validateUploadedFile } from '@/services/storage';
 import { projects } from '@/db/schema';
 import { canAccessProject } from '@/services/daily-report-access';
+import { canAccess, roleAccess } from '@/services/role-access';
 
 export async function GET() {
   try {
@@ -17,7 +18,7 @@ export async function GET() {
       return NextResponse.json({ error: 'Unauthorized: Session required.' }, { status: 401 });
     }
 
-    if (!AuthService.hasPermission(session.role, 'view_employees')) {
+    if (!await canAccess(session, 'employees', 'read')) {
       return NextResponse.json({ error: 'Forbidden: Insufficient permissions.' }, { status: 403 });
     }
 
@@ -48,7 +49,12 @@ export async function GET() {
     const allowedProjects = session.role === 'project_manager' ? (await db.select().from(projects)).filter(p => canAccessProject(session, p)) : [];
     const ids = new Set(allowedProjects.map(p => p.id));
     const sites = new Set(allowedProjects.map(p => p.siteLocation.trim().toLowerCase()));
-    return NextResponse.json({ employees: session.role === 'project_manager' ? employeeList.filter(e => e.assignedProjectId ? ids.has(e.assignedProjectId) : sites.has(e.assignedSite.trim().toLowerCase())) : employeeList });
+    const visibleEmployees = session.role === 'project_manager'
+      ? employeeList.filter(e => e.assignedProjectId ? ids.has(e.assignedProjectId) : sites.has(e.assignedSite.trim().toLowerCase()))
+      : session.role === 'supervisor'
+        ? employeeList.filter(e => session.assignedSite && e.assignedSite.trim().toLowerCase() === session.assignedSite.trim().toLowerCase())
+        : employeeList;
+    return NextResponse.json({ employees: visibleEmployees, access: await roleAccess(session.role, 'employees') });
   } catch (error: any) {
     console.error('[Employees GET Error]', error);
     return NextResponse.json({ error: 'Failed to retrieve employees.' }, { status: 500 });
@@ -62,7 +68,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized: Session required.' }, { status: 401 });
     }
 
-    if (!AuthService.hasPermission(session.role, 'manage_employees') && session.role !== 'supervisor') {
+    if (!await canAccess(session, 'employees', 'create')) {
       return NextResponse.json({ error: 'Forbidden: Insufficient privileges to add employees.' }, { status: 403 });
     }
 
@@ -86,6 +92,7 @@ export async function POST(req: NextRequest) {
       designation?: string;
       department?: string;
       assignedSite?: string;
+      assignedProjectId?: string;
       joiningDate?: string;
       salaryStructureId?: string;
       bankAccountNumber?: string;
@@ -110,6 +117,7 @@ export async function POST(req: NextRequest) {
       designation,
       department,
       assignedSite,
+      assignedProjectId,
       joiningDate,
       salaryStructureId,
       bankAccountNumber,
@@ -119,10 +127,18 @@ export async function POST(req: NextRequest) {
       uanNumber,
       createAccount,
     } = body;
-    if (session.role === 'supervisor' && (!session.assignedSite || assignedSite?.trim().toLowerCase() !== session.assignedSite.trim().toLowerCase())) {
+    let effectiveSite = assignedSite;
+    let effectiveProjectId: string | null = null;
+    if (session.role === 'project_manager') {
+      const [managedProject] = assignedProjectId ? await db.select().from(projects).where(eq(projects.id, assignedProjectId)).limit(1) : [];
+      if (!managedProject || !canAccessProject(session, managedProject)) return NextResponse.json({ error: 'Choose a project assigned to your account. Ask an administrator to assign the project first.' }, { status: 403 });
+      effectiveSite = managedProject.siteLocation;
+      effectiveProjectId = managedProject.id;
+    }
+    if (session.role === 'supervisor' && (!session.assignedSite || effectiveSite?.trim().toLowerCase() !== session.assignedSite.trim().toLowerCase())) {
       return NextResponse.json({ error: 'Supervisors can add employees only to their assigned site. Ask an administrator to link your employee profile and site.' }, { status: 403 });
     }
-    if (session.role === 'supervisor' && createAccount) {
+    if (['supervisor', 'project_manager'].includes(session.role) && createAccount) {
       return NextResponse.json({ error: 'An administrator must create employee login accounts.' }, { status: 403 });
     }
 
@@ -223,7 +239,8 @@ export async function POST(req: NextRequest) {
           employmentType: employmentType || 'permanent',
           designation,
           department,
-          assignedSite: assignedSite || 'Main Plant - Chennai',
+          assignedSite: effectiveSite || 'Main Plant - Chennai',
+          assignedProjectId: effectiveProjectId,
           joiningDate,
           salaryStructureId: salaryStructureId || null,
           bankAccountNumber: bankAccountNumber || null,

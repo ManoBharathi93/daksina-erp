@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '@/services/auth';
 import { GET, PUT } from '@/app/api/admin/role-permissions/route';
 import { db } from '@/db';
+import { defaultAccess, accessModules } from '@/services/role-access';
 
 vi.mock('@/services/auth', () => ({ AuthService: { getSession: vi.fn() } }));
 vi.mock('@/db', () => ({ db: { select: vi.fn(), insert: vi.fn() } }));
@@ -9,6 +10,12 @@ vi.mock('@/services/audit', () => ({ AuditService: { log: vi.fn() } }));
 
 describe('administrator role permission settings', () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it('offers employee access controls with manager and supervisor creation enabled by default', () => {
+    expect(accessModules.some(module => module.id === 'employees')).toBe(true);
+    expect(defaultAccess('project_manager', 'employees')).toEqual({ read: true, create: true, update: true });
+    expect(defaultAccess('supervisor', 'employees')).toEqual({ read: true, create: true, update: false });
+  });
 
   it('requires sign-in and blocks a non-administrator before accessing settings', async () => {
     vi.mocked(AuthService.getSession).mockResolvedValueOnce(null);
