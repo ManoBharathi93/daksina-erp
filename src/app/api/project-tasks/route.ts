@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
     role: session.role,
     access: await roleAccess(session.role, 'project_tasks'),
     projects: availableProjects.map(p => ({ id: p.id, code: p.projectCode, name: p.name, site: p.siteLocation })),
-    employees: allEmployees.filter(e => e.assignedProjectId ? projectIds.has(e.assignedProjectId) : availableProjects.some(p => p.siteLocation.trim().toLowerCase() === e.assignedSite.trim().toLowerCase())).map(e => ({ ...e, name: `${e.firstName} ${e.lastName}`.trim() })),
+    employees: allEmployees.map(e => ({ ...e, name: `${e.firstName} ${e.lastName}`.trim() })),
     tasks: rows.filter(row => projectIds.has(row.project.id)).map(({ task, project, employee }) => ({
       id: task.id, projectId: task.projectId, employeeId: task.employeeId, title: task.title, description: task.description,
       plannedDate: task.plannedDate, status: task.status, completionNote: task.completionNote, completedAt: task.completedAt,
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
   const input = parsed.data;
   const [project] = await db.select().from(projects).where(eq(projects.id, input.projectId)).limit(1);
   if (!project || !canWriteDailyReport(session, project)) return NextResponse.json({ error: 'Project unavailable.' }, { status: 403 });
-  if (!await validAssignee(input.employeeId, project.id)) return NextResponse.json({ error: 'Choose an active employee assigned to this project or available company wide.' }, { status: 400 });
+  if (!await validAssignee(input.employeeId, project.id)) return NextResponse.json({ error: 'Choose an active employee.' }, { status: 400 });
   const [task] = await db.insert(projectTasks).values({ ...input, createdBy: session.userId, updatedBy: session.userId }).returning();
   await AuditService.log({ actorId: session.userId, actorName: session.fullName, action: 'PROJECT_TASK_CREATED', entityType: 'project_tasks', entityId: task.id, reason: input.title });
   return NextResponse.json({ id: task.id }, { status: 201 });

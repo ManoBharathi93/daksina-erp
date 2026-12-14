@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
     if (!existing) {
       return NextResponse.json({ error: 'Attendance record not found.' }, { status: 404 });
     }
-    if (session.role === 'project_manager') {
+    if (['project_manager', 'supervisor', 'hr_manager'].includes(session.role)) {
       const [target] = await db.select({ assignedSite: employees.assignedSite, assignedProjectId: employees.assignedProjectId }).from(employees).where(eq(employees.id, existing.employeeId)).limit(1);
       if (!target || !await canAccessEmployee(session, target)) return NextResponse.json({ error: 'Attendance record not found.' }, { status: 404 });
     }

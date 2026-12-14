@@ -57,6 +57,16 @@ export async function GET(req: NextRequest) {
         if (!ids.length) return NextResponse.json({ records: [], hasMore: false });
         conditions.push(or(inArray(employees.assignedProjectId, ids), and(isNull(employees.assignedProjectId), inArray(employees.assignedSite, sites))));
       }
+      if (session.role === 'supervisor') {
+        const visible = (await db.select().from(projects)).filter(p => canAccessProject(session, p));
+        const ids = visible.map(p => p.id);
+        const sites = [...new Set(visible.map(p => p.siteLocation))];
+        if (!ids.length) return NextResponse.json({ records: [], hasMore: false });
+        conditions.push(or(inArray(employees.assignedProjectId, ids), inArray(employees.assignedSite, sites)));
+      }
+      if (session.role === 'hr_manager' && session.assignedSite && session.assignedSite.trim().toLowerCase() !== 'overall') {
+        conditions.push(eq(employees.assignedSite, session.assignedSite));
+      }
       if (conditions.length > 0) {
         query = query.where(and(...conditions));
       }

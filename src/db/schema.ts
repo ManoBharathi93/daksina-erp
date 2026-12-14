@@ -563,6 +563,21 @@ export const projects = pgTable(
   ]
 );
 
+export const projectStaffAssignments = pgTable('project_staff_assignments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  role: text('role').notNull(),
+  userId: uuid('user_id').references(() => users.id),
+  employeeId: uuid('employee_id').references(() => employees.id),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, table => [
+  check('project_staff_role_check', sql`${table.role} IN ('supervisor', 'safety_officer')`),
+  check('project_staff_target_check', sql`(${table.role} = 'supervisor' AND ${table.userId} IS NOT NULL AND ${table.employeeId} IS NULL) OR (${table.role} = 'safety_officer' AND ${table.employeeId} IS NOT NULL AND ${table.userId} IS NULL)`),
+  uniqueIndex('project_staff_user_unique').on(table.projectId, table.role, table.userId),
+  uniqueIndex('project_staff_employee_unique').on(table.projectId, table.role, table.employeeId),
+  index('project_staff_project_idx').on(table.projectId),
+]);
+
 export const projectBudgetRevisions = pgTable('project_budget_revisions', {
   id: uuid('id').primaryKey().defaultRandom(),
   projectId: uuid('project_id')

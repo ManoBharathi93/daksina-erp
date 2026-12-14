@@ -10,6 +10,7 @@ import { ExifService } from '@/services/exif-service';
 import { AuditService } from '@/services/audit';
 import { attendanceReviewDecision } from '@/services/attendance-policy';
 import { canAccess } from '@/services/role-access';
+import { canAccessEmployee } from '@/services/project-scope';
 
 export async function POST(req: NextRequest) {
   try {
@@ -71,8 +72,7 @@ export async function POST(req: NextRequest) {
     if (!emp) {
       return NextResponse.json({ error: 'Employee not found.' }, { status: 404 });
     }
-    if (session.role === 'project_manager') {
-      const { canAccessEmployee } = await import('@/services/project-scope');
+    if (['project_manager', 'supervisor', 'hr_manager'].includes(session.role)) {
       if (!await canAccessEmployee(session, emp)) return NextResponse.json({ error: 'Employee unavailable.' }, { status: 403 });
     }
 

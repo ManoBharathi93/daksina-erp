@@ -36,6 +36,7 @@ export async function PATCH(req: NextRequest, context: Context) {
   if (!['owner_admin', 'project_manager'].includes(session.role)) return NextResponse.json({ error: 'Only administrators and project managers can edit these records.' }, { status: 403 });
   const { kind, id } = await context.params;
   if (!isKind(kind) || !/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: 'Invalid record.' }, { status: 400 });
+  if (['bill', 'movement'].includes(kind) && session.role !== 'owner_admin') return NextResponse.json({ error: 'Workshop records are restricted to administrators.' }, { status: 403 });
   const form = await req.formData();
   let newKey: string | null = null;
   try {

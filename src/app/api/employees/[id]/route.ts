@@ -6,6 +6,7 @@ import { AuthService } from '@/services/auth';
 import { AuditService } from '@/services/audit';
 import { canManageEmployeeFile } from '@/services/employee-file-access';
 import { canAccess } from '@/services/role-access';
+import { canAccessEmployee } from '@/services/project-scope';
 
 export async function GET(
   req: NextRequest,
@@ -37,9 +38,7 @@ export async function GET(
     if (!emp) {
       return NextResponse.json({ error: 'Employee not found.' }, { status: 404 });
     }
-    if (session.role === 'project_manager' && !await canManageEmployeeFile(session, emp))
-      return NextResponse.json({ error: 'Employee not found.' }, { status: 404 });
-    if (session.role === 'supervisor' && (!session.assignedSite || emp.assignedSite.trim().toLowerCase() !== session.assignedSite.trim().toLowerCase()))
+    if (['project_manager', 'supervisor', 'hr_manager'].includes(session.role) && !await canAccessEmployee(session, emp))
       return NextResponse.json({ error: 'Employee not found.' }, { status: 404 });
 
     const canManageFile = await canManageEmployeeFile(session, emp);
@@ -132,8 +131,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     const { id } = await params;
     const [employee] = await db.select().from(employees).where(eq(employees.id, id)).limit(1);
     if (!employee) return NextResponse.json({ error: 'Employee not found.' }, { status: 404 });
-    if (session.role === 'project_manager' && !(await canManageEmployeeFile(session, employee))) return NextResponse.json({ error: 'This employee is outside your assigned projects.' }, { status: 403 });
-    if (session.role === 'supervisor' && (!session.assignedSite || employee.assignedSite.trim().toLowerCase() !== session.assignedSite.trim().toLowerCase())) return NextResponse.json({ error: 'This employee is outside your assigned site.' }, { status: 403 });
+    if (['project_manager', 'supervisor', 'hr_manager'].includes(session.role) && !await canAccessEmployee(session, employee)) return NextResponse.json({ error: 'This employee is outside your assigned project or site.' }, { status: 403 });
     const body = await req.json();
     const fields = ['firstName', 'lastName', 'phone', 'email', 'emergencyContact', 'designation', 'department', 'assignedSite'] as const;
     const required = new Set(['firstName', 'lastName', 'phone', 'designation', 'department', 'assignedSite']);

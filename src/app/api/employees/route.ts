@@ -46,14 +46,16 @@ export async function GET() {
       .leftJoin(salaryStructures, eq(employees.salaryStructureId, salaryStructures.id))
       .orderBy(desc(employees.createdAt));
 
-    const allowedProjects = session.role === 'project_manager' ? (await db.select().from(projects)).filter(p => canAccessProject(session, p)) : [];
+    const allowedProjects = ['project_manager', 'supervisor'].includes(session.role) ? (await db.select().from(projects)).filter(p => canAccessProject(session, p)) : [];
     const ids = new Set(allowedProjects.map(p => p.id));
     const sites = new Set(allowedProjects.map(p => p.siteLocation.trim().toLowerCase()));
     const visibleEmployees = session.role === 'project_manager'
       ? employeeList.filter(e => e.assignedProjectId ? ids.has(e.assignedProjectId) : sites.has(e.assignedSite.trim().toLowerCase()))
       : session.role === 'supervisor'
-        ? employeeList.filter(e => session.assignedSite && e.assignedSite.trim().toLowerCase() === session.assignedSite.trim().toLowerCase())
-        : employeeList;
+        ? employeeList.filter(e => (e.assignedProjectId && ids.has(e.assignedProjectId)) || sites.has(e.assignedSite.trim().toLowerCase()))
+        : session.role === 'hr_manager' && session.assignedSite && session.assignedSite.trim().toLowerCase() !== 'overall'
+          ? employeeList.filter(e => e.assignedSite.trim().toLowerCase() === session.assignedSite!.trim().toLowerCase())
+          : employeeList;
     return NextResponse.json({ employees: visibleEmployees, access: await roleAccess(session.role, 'employees') });
   } catch (error: any) {
     console.error('[Employees GET Error]', error);
@@ -136,7 +138,13 @@ export async function POST(req: NextRequest) {
       effectiveProjectId = managedProject.id;
     }
     if (session.role === 'supervisor' && (!session.assignedSite || effectiveSite?.trim().toLowerCase() !== session.assignedSite.trim().toLowerCase())) {
-      return NextResponse.json({ error: 'Supervisors can add employees only to their assigned site. Ask an administrator to link your employee profile and site.' }, { status: 403 });
+      const [assignedProject] = assignedProjectId ? await db.select().from(projects).where(eq(projects.id, assignedProjectId)).limit(1) : [];
+      if (!assignedProject || !canAccessProject(session, assignedProject)) return NextResponse.json({ error: 'Choose a project or site assigned to you.' }, { status: 403 });
+      effectiveSite = assignedProject.siteLocation;
+      effectiveProjectId = assignedProject.id;
+    }
+    if (session.role === 'hr_manager' && session.assignedSite && session.assignedSite.trim().toLowerCase() !== 'overall' && effectiveSite?.trim().toLowerCase() !== session.assignedSite.trim().toLowerCase()) {
+      return NextResponse.json({ error: 'Choose your assigned site.' }, { status: 403 });
     }
     if (['supervisor', 'project_manager'].includes(session.role) && createAccount) {
       return NextResponse.json({ error: 'An administrator must create employee login accounts.' }, { status: 403 });

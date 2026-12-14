@@ -43,6 +43,7 @@
     { "idx": 14, "version": "7", "when": 1796212800000, "tag": "0014_dashboard_layouts", "breakpoints": true },
     { "idx": 15, "version": "7", "when": 1796299200000, "tag": "0015_project_tasks", "breakpoints": true },
     { "idx": 16, "version": "7", "when": 1796302800000, "tag": "0016_role_permissions", "breakpoints": true },
-    { "idx": 17, "version": "7", "when": 1797110000000, "tag": "0017_leave_choices", "breakpoints": true }
+    { "idx": 17, "version": "7", "when": 1797110000000, "tag": "0017_leave_choices", "breakpoints": true },
+    { "idx": 18, "version": "7", "when": 1797196400000, "tag": "0018_project_staff", "breakpoints": true }
   ]
 }

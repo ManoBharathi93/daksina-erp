@@ -218,7 +218,6 @@ export default function LeaveManagementPage() {
                       </td>
                       <td className="px-4 py-4">
                         <span className="font-semibold text-zinc-700">{r.customType || leaveType.name}</span>
-                        <span className="block text-[11px] text-zinc-400">{leaveType.isPaid ? 'Paid Leave' : 'Unpaid (LOP)'}</span>
                       </td>
                       <td className="px-4 py-4 font-mono text-xs text-zinc-600">
                         {r.startDate} {r.startDate !== r.endDate && `to ${r.endDate}`}
@@ -286,7 +285,7 @@ export default function LeaveManagementPage() {
                   >
                     {leaveTypes.map((lt) => (
                       <option key={lt.id} value={lt.id}>
-                        {lt.name} ({lt.code}) - {lt.isPaid ? 'Paid' : 'Unpaid'}
+                        {lt.name} ({lt.code})
                       </option>
                     ))}
                   </select>

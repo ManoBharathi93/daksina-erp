@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import { db } from '../db';
-import { users, sessions, employees } from '../db/schema';
+import { users, sessions, employees, projectStaffAssignments } from '../db/schema';
 import { eq, or, and, gt, lt } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { authenticator } from 'otplib';
@@ -24,6 +24,7 @@ export interface UserSession {
   employeeCode?: string | null;
   employeeId?: string | null;
   assignedSite?: string | null;
+  assignedProjectIds?: string[];
   mfaEnabled: boolean;
   mustChangePassword: boolean;
 }
@@ -147,6 +148,10 @@ export class AuthService {
 
       if (!user.isActive) return null;
 
+      const assignedProjectIds = user.role === 'supervisor'
+        ? (await db.select({ projectId: projectStaffAssignments.projectId }).from(projectStaffAssignments).where(eq(projectStaffAssignments.userId, user.id))).map(row => row.projectId)
+        : [];
+
       return {
         userId: user.id,
         username: user.username,
@@ -155,6 +160,7 @@ export class AuthService {
         employeeCode: user.employeeCode,
         employeeId: employee?.id || null,
         assignedSite: employee?.assignedSite || null,
+        assignedProjectIds,
         mfaEnabled: user.mfaEnabled,
         mustChangePassword: user.mustChangePassword,
       };

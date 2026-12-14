@@ -26,12 +26,9 @@ export async function GET() {
       db.select().from(projectConsumables).orderBy(desc(projectConsumables.entryDate), desc(projectConsumables.createdAt)),
       db.select().from(projectTransportation).orderBy(desc(projectTransportation.transportDate), desc(projectTransportation.createdAt)),
     ]);
-    const siteProjects = projectRows.filter(p => {
-      if (session.role === 'supervisor') return Boolean(session.assignedSite && p.site.toLowerCase() === session.assignedSite.toLowerCase());
-      return canAccessProject(session, { projectManagerId: p.projectManagerId, siteLocation: p.site });
-    });
+    const siteProjects = projectRows.filter(p => canAccessProject(session, { id: p.id, projectManagerId: p.projectManagerId, siteLocation: p.site }));
     const ids = new Set(siteProjects.map(p => p.id));
-    return NextResponse.json({ projects: siteProjects, bills: session.role === 'supervisor' ? [] : bills, movements: session.role === 'supervisor' ? [] : movements, consumables: consumables.filter(row => ids.has(row.projectId)), transportation: transportation.filter(row => ids.has(row.projectId)), choices: consumableChoices, canEdit: ['owner_admin', 'project_manager'].includes(session.role), canDelete: session.role === 'owner_admin' });
+    return NextResponse.json({ projects: siteProjects, bills: ['owner_admin', 'accountant'].includes(session.role) ? bills : [], movements: ['owner_admin', 'accountant'].includes(session.role) ? movements : [], consumables: consumables.filter(row => ids.has(row.projectId)), transportation: transportation.filter(row => ids.has(row.projectId)), choices: consumableChoices, canEdit: ['owner_admin', 'project_manager'].includes(session.role), canViewWorkshop: ['owner_admin', 'accountant'].includes(session.role), canDelete: session.role === 'owner_admin' });
   } catch (error) { console.error('[Operations GET]', error); return NextResponse.json({ error: 'Could not load operations.' }, { status: 500 }); }
 }
 
@@ -58,7 +55,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, record: row });
     }
     if (kind === 'movement') {
-      if (!['owner_admin', 'project_manager'].includes(session.role)) return NextResponse.json({ error: 'Workshop stock is managed by administrators and project managers.' }, { status: 403 });
+      if (session.role !== 'owner_admin') return NextResponse.json({ error: 'Workshop stock is managed by administrators.' }, { status: 403 });
       const movement = requiredText(value('movement'), 'Movement');
       if (!['inward', 'outward', 'consumption', 'production', 'dispatch'].includes(movement)) throw new Error('Choose a valid movement.');
       const material = requiredText(value('material'), 'Material');
@@ -88,8 +85,7 @@ export async function POST(req: NextRequest) {
     const projectId = requiredText(value('projectId'), 'Project', 36);
     const [project] = await db.select({ id: projects.id, site: projects.siteLocation, projectManagerId: projects.projectManagerId }).from(projects).where(eq(projects.id, projectId)).limit(1);
     if (!project) throw new Error('Choose an existing project.');
-    if (session.role === 'supervisor' && (!session.assignedSite || project.site.toLowerCase() !== session.assignedSite.toLowerCase())) throw new Error('Choose a project at your assigned site.');
-    if (session.role === 'project_manager' && !canAccessProject(session, { projectManagerId: project.projectManagerId, siteLocation: project.site })) throw new Error('Choose an assigned project.');
+    if (!canAccessProject(session, { id: project.id, projectManagerId: project.projectManagerId, siteLocation: project.site })) throw new Error('Choose an assigned project.');
     const amount = positiveDecimal(value('amount'), 'Amount', kind === 'consumable');
     const notes = optional('notes');
     const entryDate = validDate(value(kind === 'transport' ? 'transportDate' : 'entryDate'), kind === 'transport' ? 'Transportation date' : 'Entry date');

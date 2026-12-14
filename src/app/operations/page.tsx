@@ -11,7 +11,7 @@ type Bill = { id: string; billMonth: string; amount: string; status: string; pay
 type Movement = { id: string; kind: string; material: string; materialType: string | null; quantity: string; unit: string; entryDate: string; supplier: string | null; invoiceNumber: string | null; amount: string | null; batchReference: string | null; projectId: string | null; notes: string | null };
 type Consumable = { id: string; projectId: string; category: string; material: string; specification: string | null; quantity: string; unit: string; entryDate: string; amount: string; notes: string | null };
 type Transport = { id: string; projectId: string; invoiceNumber: string; invoiceDate: string; transportDate: string; amount: string; transporter: string; vehicleNumber: string; invoiceStorageKey: string | null; notes: string | null };
-type Data = { projects: Project[]; bills: Bill[]; movements: Movement[]; consumables: Consumable[]; transportation: Transport[]; canEdit: boolean; canDelete: boolean };
+type Data = { projects: Project[]; bills: Bill[]; movements: Movement[]; consumables: Consumable[]; transportation: Transport[]; canEdit: boolean; canViewWorkshop: boolean; canDelete: boolean };
 type Tab = 'workshop' | 'consumables' | 'transport';
 const money = (value: number | string) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(Number(value));
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
@@ -54,9 +54,10 @@ export default function OperationsPage() {
   const catalogue = Object.keys(consumableChoices);
   const known = [...(consumableChoices[form.category] || []), ...(data?.consumables || []).filter(row => row.category === form.category).map(row => ({ material: row.material, unit: row.unit }))];
   const materials = [...new Map(known.map(item => [item.material, item])).values()];
+  if (tab === 'workshop' && data && !data.canViewWorkshop) return <AppShell><div className="workspace-panel p-5">Workshop records are restricted. Open your assigned <Link href="/operations/consumables" className="underline">project records</Link>.</div></AppShell>;
   return <AppShell><div className="space-y-5">
     <PageHeading eyebrow="Operations" title="Workshop & project records" description="Keep workshop stock and power bills separate from each project's consumables and transport costs." />
-    <div className="workspace-tabs" aria-label="Operations sections"><Link aria-current={tab === 'workshop' ? 'page' : undefined} href="/operations/workshop">Workshop</Link><Link aria-current={tab === 'consumables' ? 'page' : undefined} href="/operations/consumables">Sites / Projects · Consumables</Link><Link aria-current={tab === 'transport' ? 'page' : undefined} href="/operations/transport">Transportation management</Link></div>
+    <div className="workspace-tabs" aria-label="Operations sections">{data?.canViewWorkshop && <Link aria-current={tab === 'workshop' ? 'page' : undefined} href="/operations/workshop">Workshop</Link>}<Link aria-current={tab === 'consumables' ? 'page' : undefined} href="/operations/consumables">Sites / Projects · Consumables</Link><Link aria-current={tab === 'transport' ? 'page' : undefined} href="/operations/transport">Transportation management</Link></div>
     {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {!data && !error && <p>Loading records…</p>}
     {tab === 'workshop' && <><div className="flex flex-wrap items-center gap-2"><button className={`workspace-button ${section === 'stock' ? 'primary' : ''}`} onClick={() => setSection('stock')}>Materials & production</button><button className={`workspace-button ${section === 'bills' ? 'primary' : ''}`} onClick={() => setSection('bills')}>EB bills</button><span className="flex-1" /><button className="workspace-button primary" onClick={() => open(section === 'bills' ? 'bill' : 'movement')}>+ {section === 'bills' ? 'Record EB bill' : 'Record stock movement'}</button></div>

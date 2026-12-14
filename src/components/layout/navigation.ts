@@ -2,7 +2,7 @@ import { LayoutDashboard, Camera, Users, CalendarCheck, Banknote, Briefcase, Shi
 
 export const workspaceNavigation = [
   { group: 'Overview', label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, roles: ['owner_admin', 'accountant', 'project_manager'] },
-  { group: 'Workshop', label: 'Workshop records', href: '/operations/workshop', icon: Factory, roles: ['owner_admin', 'project_manager', 'accountant'] },
+  { group: 'Workshop', label: 'Workshop records', href: '/operations/workshop', icon: Factory, roles: ['owner_admin', 'accountant'] },
   { group: 'Sites / Projects', label: 'Consumables', href: '/operations/consumables', icon: Boxes, roles: ['owner_admin', 'project_manager', 'supervisor', 'accountant'] },
   { group: 'Sites / Projects', label: 'Transportation', href: '/operations/transport', icon: Truck, roles: ['owner_admin', 'project_manager', 'supervisor', 'accountant'] },
   { group: 'Sites / Projects', label: 'Labour costs', href: '/labour-costs', icon: Receipt, roles: ['owner_admin', 'project_manager'] },

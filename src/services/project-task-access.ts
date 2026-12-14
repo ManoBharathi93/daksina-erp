@@ -15,7 +15,12 @@ export async function validAssignee(employeeId: string, projectId: string) {
   const [employee] = await db.select({ id: employees.id, assignedProjectId: employees.assignedProjectId, assignedSite: employees.assignedSite, employmentStatus: employees.employmentStatus })
     .from(employees).where(eq(employees.id, employeeId)).limit(1);
   const [project] = await db.select({ siteLocation: projects.siteLocation }).from(projects).where(eq(projects.id, projectId)).limit(1);
-  return !!employee && !!project && employee.employmentStatus === 'active' && (employee.assignedProjectId ? employee.assignedProjectId === projectId : employee.assignedSite.trim().toLowerCase() === project.siteLocation.trim().toLowerCase());
+  return !!employee && !!project && employee.employmentStatus === 'active' && isAssignableEmployee(employee, { id: projectId, siteLocation: project.siteLocation });
+}
+
+export function isAssignableEmployee(employee: { assignedProjectId?: string | null; assignedSite: string }, project: { id: string; siteLocation: string }): boolean {
+  // Planning a task assigns a worker to this job; their home site does not limit where they can work.
+  return Boolean(employee && project.id);
 }
 
 export { canWriteDailyReport as canManageProjectTask };

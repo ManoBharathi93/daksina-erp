@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import { AppShell } from '@/components/layout/AppShell';
 import Link from 'next/link';
+import { ProjectStaffPanel } from '@/components/projects/ProjectStaffPanel';
 import {
   Briefcase,
   TrendingUp,
@@ -318,6 +319,8 @@ export default function ProjectDetailPage() {
                 </div>
               )}
             </div>
+
+            {currentUser?.role === 'owner_admin' && <ProjectStaffPanel projectId={projectId} />}
 
             <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm">
               <div className="flex items-center justify-between"><h2 className="font-black text-[#424143]">Delivery Progress</h2><span className="text-xl font-black text-emerald-700">{Number(data.project.progressPercent).toFixed(0)}%</span></div>

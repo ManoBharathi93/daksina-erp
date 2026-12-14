@@ -28,10 +28,11 @@ describe("daily report access", () => {
     );
     expect(canWriteDailyReport(session("owner_admin"), project)).toBe(true);
   });
-  it("lets supervisors choose a project even when legacy site names differ", () => {
+  it("limits supervisors to their assigned site or explicitly assigned project", () => {
     expect(canWriteDailyReport(session("supervisor", "Site B"), project)).toBe(
-      true,
+      false,
     );
+    expect(canWriteDailyReport({ ...session("supervisor", "Site B"), assignedProjectIds: ['project-1'] }, { ...project, id: 'project-1' })).toBe(true);
   });
   it("keeps unassigned managers and other roles out", () => {
     expect(
@@ -45,5 +46,9 @@ describe("daily report access", () => {
   it("does not use a matching site name to grant access to another manager's project", () => {
     expect(canAccessProject(session("project_manager", "Site A"), { ...project, projectManagerId: "someone-else" })).toBe(false);
     expect(canAccessProject(session("project_manager"), project)).toBe(true);
+  });
+  it("limits a site-assigned HR user to that site", () => {
+    expect(canAccessProject(session('hr_manager', 'Site A'), project)).toBe(true);
+    expect(canAccessProject(session('hr_manager', 'Site B'), project)).toBe(false);
   });
 });
