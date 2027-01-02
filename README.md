@@ -1,14 +1,18 @@
 # Daksina ERP web application
 
-Private source repository for the Daksina Techno Fab company website and ERP.
+Source repository for the Daksina Techno Fab company website and ERP.
 Built with Next.js 16, React 19, TypeScript, PostgreSQL 16 and Drizzle.
 
 Includes attendance, workforce administration, project expenses and progress,
 payroll, customer access, account administration, and website enquiries.
 
+For updates across PCs, follow [source synchronization](docs/SOURCE-SYNC.md).
+For forgotten passwords, see [account recovery](docs/ACCOUNT_RECOVERY.md).
+Recovery uses private, single-use codes without an email service.
+
 ## Render trial
 
-In Render, choose **New → Blueprint**, authorize access to this private GitHub
+In Render, choose **New → Blueprint**, authorize access to this GitHub
 repository, select the main branch, and use the root render.yaml.
 
 The blueprint requests a free web service and a free PostgreSQL database.

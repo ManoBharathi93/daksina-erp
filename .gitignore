@@ -1,17 +1,18 @@
 # Dependencies and generated output
 node_modules/
-artifacts/
-*.tsbuildinfo
 .next/
 coverage/
 playwright-report/
 test-results/
+*.tsbuildinfo
+artifacts/
 apps/*/node_modules/
 apps/*/dist/
+apps/server-manager/target-*/
 apps/*/src-tauri/target/
 apps/server-manager/src-tauri/resources/deployment/
 apps/server-manager/artifacts/
-
+db-externalurl.txt
 # Machine-local configuration and secrets
 .env
 .env.*

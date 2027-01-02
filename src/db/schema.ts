@@ -86,6 +86,20 @@ export const rolePermissions = pgTable('role_permissions', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, table => [uniqueIndex('role_permissions_role_module').on(table.role, table.module)]);
 
+export const passwordRecoveryCodes = pgTable('password_recovery_codes', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  codeHash: text('code_hash').notNull(),
+  passwordVersion: text('password_version').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const passwordRecoveryAttempts = pgTable('password_recovery_attempts', {
+  scopeHash: text('scope_hash').primaryKey(),
+  attempts: integer('attempts').notNull(),
+  resetsAt: timestamp('resets_at', { withTimezone: true }).notNull(),
+}, table => [index('idx_password_recovery_attempts_reset').on(table.resetsAt)]);
+
 export const sessions = pgTable(
   'sessions',
   {

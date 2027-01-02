@@ -12,6 +12,7 @@
     "db:migrate": "tsx src/db/migrate.ts",
     "db:bootstrap-admin": "tsx scripts/bootstrap-admin.ts",
     "user:reset-password": "tsx scripts/reset-user-password.ts",
+    "user:recovery-code": "tsx scripts/issue-recovery-code.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",

@@ -5,6 +5,7 @@ import { users, sessions, employees, projectStaffAssignments } from '../db/schem
 import { eq, or, and, gt, lt } from 'drizzle-orm';
 import { cookies } from 'next/headers';
 import { authenticator } from 'otplib';
+import { secureSessionCookie } from './request-security';
 
 export type UserRole =
   | 'owner_admin'
@@ -87,7 +88,8 @@ export class AuthService {
   public static async createSession(
     userId: string,
     ipAddress?: string,
-    userAgent?: string
+    userAgent?: string,
+    httpsRequest = true,
   ): Promise<string> {
     const sessionToken = crypto.randomBytes(32).toString('hex');
     const sessionId = this.sessionDigest(sessionToken);
@@ -105,10 +107,7 @@ export class AuthService {
     const cookieStore = await cookies();
     cookieStore.set(SESSION_COOKIE_NAME, sessionToken, {
       httpOnly: true,
-      // Public deployments terminate HTTPS at the packaged gateway. Local/LAN
-      // HTTP explicitly opts out so authentication works without weakening the
-      // public default.
-      secure: process.env.SESSION_COOKIE_SECURE !== 'false',
+      secure: secureSessionCookie(process.env.SESSION_COOKIE_SECURE, httpsRequest),
       sameSite: 'lax',
       path: '/',
       maxAge: SESSION_MAX_AGE_SECONDS,

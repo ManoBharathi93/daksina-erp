@@ -24,6 +24,7 @@ export const workspaceNavigation = [
   { group: 'Administration', label: 'Homepage appearance', href: '/admin/homepage', icon: Palette, roles: ['owner_admin'] },
   { group: 'Administration', label: 'Audit history', href: '/audit', icon: ShieldCheck, roles: ['owner_admin'] },
   { group: 'Help', label: 'How to use Daksina TechnoFab Portal', href: '/guide', icon: BookOpen, roles: ['owner_admin', 'hr_manager', 'payroll_manager', 'accountant', 'supervisor', 'project_manager', 'employee', 'customer_client'] },
+  { group: 'Account', label: 'Account recovery', href: '/account/security', icon: ShieldCheck, roles: ['owner_admin', 'hr_manager', 'payroll_manager', 'accountant', 'supervisor', 'project_manager', 'employee', 'customer_client'] },
 ];
 
 export function currentNavigation(path: string) {

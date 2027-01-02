@@ -7,6 +7,7 @@ const PASSWORD_CHANGE_ALLOWED_PATHS = new Set([
   '/api/auth/logout',
   '/api/auth/me',
   '/api/auth/change-password',
+  '/api/auth/recover-password',
   '/api/health',
 ]);
 

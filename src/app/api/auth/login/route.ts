@@ -47,7 +47,8 @@ export async function POST(req: NextRequest) {
     loginRateLimiter.clearCredential(ip, identifier.trim());
     const userAgent = req.headers.get('user-agent') || 'Unknown';
 
-    await AuthService.createSession(authResult.user.id, ip, userAgent);
+    const protocol = (req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() || req.nextUrl.protocol.replace(':', '')).toLowerCase();
+    await AuthService.createSession(authResult.user.id, ip, userAgent, protocol === 'https');
 
     await AuditService.log({
       actorId: authResult.user.id,
